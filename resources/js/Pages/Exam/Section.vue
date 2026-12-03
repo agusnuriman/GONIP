@@ -92,7 +92,8 @@ async function submitExam() {
         window.location.href = `/user/grades/${props.grade.id}`;
     } catch {
         submitted = false;
-        submitError.value = "Gagal mengirim jawaban. Periksa koneksi, coba lagi.";
+        submitError.value =
+            "Gagal mengirim jawaban. Periksa koneksi, coba lagi.";
     }
 }
 
@@ -104,7 +105,7 @@ function reportHeartbeat() {
         keepalive: true,
         credentials: "same-origin",
     })
-        .then((res) => res.ok ? res.json() : null)
+        .then((res) => (res.ok ? res.json() : null))
         .then((body) => {
             // respons server menang: kunci di server → layar kunci lokal
             if (body?.locked) enterLocked();
@@ -214,10 +215,7 @@ onBeforeUnmount(() => window.clearInterval(poll));
                 <p class="text-sm text-slate-500">
                     {{ answeredCount }}/{{ questions.length }} dijawab
                 </p>
-                <p
-                    v-if="submitError"
-                    class="text-sm font-medium text-red-600"
-                >
+                <p v-if="submitError" class="text-sm font-medium text-red-600">
                     {{ submitError }}
                 </p>
                 <button

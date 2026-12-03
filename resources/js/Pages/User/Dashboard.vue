@@ -32,12 +32,8 @@ const verdictLabel: Record<string, string> = {
 
         <section class="mt-8">
             <h2 class="text-lg font-semibold">Paket tryout kamu</h2>
-            <p
-                v-if="packages.length === 0"
-                class="mt-2 text-sm text-slate-600"
-            >
-                Belum ada paket yang bisa kamu ikuti. Minta admin memberi
-                akses.
+            <p v-if="packages.length === 0" class="mt-2 text-sm text-slate-600">
+                Belum ada paket yang bisa kamu ikuti. Minta admin memberi akses.
             </p>
             <ul v-else class="mt-3 space-y-3">
                 <li
@@ -58,10 +54,7 @@ const verdictLabel: Record<string, string> = {
 
         <section class="mt-10">
             <h2 class="text-lg font-semibold">Hasil terakhir</h2>
-            <p
-                v-if="grades.length === 0"
-                class="mt-2 text-sm text-slate-600"
-            >
+            <p v-if="grades.length === 0" class="mt-2 text-sm text-slate-600">
                 Belum ada riwayat tryout.
             </p>
             <ul v-else class="mt-3 divide-y rounded border">
@@ -85,7 +78,9 @@ const verdictLabel: Record<string, string> = {
                             {{ g.total_raw ?? "—" }}
                         </p>
                         <p class="text-slate-500">
-                            {{ verdictLabel[g.verdict ?? ""] ?? g.verdict ?? "" }}
+                            {{
+                                verdictLabel[g.verdict ?? ""] ?? g.verdict ?? ""
+                            }}
                         </p>
                     </div>
                 </li>

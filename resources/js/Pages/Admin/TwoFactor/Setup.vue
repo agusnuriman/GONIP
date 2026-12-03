@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 
-defineProps<{ secret: string | null; provisioningUri: string | null; confirmed: boolean }>();
+defineProps<{
+    secret: string | null;
+    provisioningUri: string | null;
+    confirmed: boolean;
+}>();
 
 const form = useForm({ code: "" });
 
