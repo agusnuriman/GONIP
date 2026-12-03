@@ -1,0 +1,25 @@
+Copyright (c) 2026 agusnuriman
+
+Seluruh hak dilindungi undang-undang (All rights reserved).
+
+Kode sumber, desain, dan konten dalam repositori ini adalah karya milik
+pemegang hak cipta di atas dan dilindungi sebagai proprietary. Tidak ada lisensi
+yang diberikan untuk menggunakan, menyalin, memodifikasi, mendistribusikan,
+memperbanyak, menampilkan, atau membuat karya turunannya, baik secara komersial
+maupun tidak, tanpa izin tertulis terlebih dahulu dari pemegang hak cipta.
+
+Repositori ini dibuat dan dipublikasikan agar dapat dibaca. Membaca tidak
+memberikan hak penggunaan ulang.
+
+Bagian berikut tetap tunduk pada lisensinya sendiri dan tidak dipengaruhi
+notice di atas:
+
+- Laravel framework dan paket Composer lain di `vendor/`, termasuk `laravel/framework`
+  yang berlisensi MIT (https://opensource.org/licenses/MIT).
+- Dependensi npm di `node_modules/` dengan lisensinya masing-masing sebagaimana
+  tercatat di `package-lock.json`.
+- Aset, foto, atau font pihak ketiga, bila ada, mengikuti lisensi yang
+  menyertainya.
+
+Permintaan lisensi atau kerja sama: hubungi pemegang hak cipta melalui
+GitHub `agusnuriman`.

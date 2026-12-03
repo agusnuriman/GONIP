@@ -1,61 +1,41 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# GONIP — Tryout SKD CPNS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Platform tryout SKD CPNS mengacu KepmenPANRB 674/2026: bank soal, paket ujian, sesi ujian dengan penjagaan anti-curang di sisi server, penilaian plus verdict, review per soal, unduh PDF, dan peringkat.
 
-## About Laravel
+**Status:** M1 selesai dan terverifikasi — tag [`v0.1-m1`](https://github.com/agusnuriman/GONIP/releases/tag/v0.1-m1). M2 (pembayaran) dan M3 (publik) belum dimulai.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Teknologi
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Laravel 13 · PHP 8.5 · Inertia 3 + Vue 3 (`<script setup lang="ts">`) · Tailwind 4 · Pest 4 · SQLite untuk dev, `:memory:` untuk test.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Menjalankan
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer run setup   # install, .env, APP_KEY, migrate --seed, npm install, npm run build
+php artisan serve    # http://127.0.0.1:8000
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Mau manual? Urutannya: `composer install` → salin `.env.example` ke `.env` → `php artisan key:generate` → `php artisan migrate --seed` → `npm install && npm run build` → `php artisan serve`.
 
-## Contributing
+## Verifikasi
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+vendor/bin/pest --compact   # suite Feature + Unit + Db (84 tes per M1)
+npm run typecheck           # vue-tsc --noEmit
+npm run build               # vite build
+```
 
-## Code of Conduct
+Gerbang CI di `.github/workflows/ci.yml` menjalankan keempatnya di PHP 8.5 / Node 22 setiap push ke `main` dan setiap pull request. Suite memakai sqlite `:memory:`, jadi CI tidak butuh service database; hanya `tests/Db` yang membuka database file sungguhan karena kelas kegagalan lock/sub-journal memang tidak terlihat di `:memory:`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Cara kerja penjagaan
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **Otoritas server.** Kunci jawaban tidak pernah keluar sebelum `exam-end`. Seksi N+1 hanya dilayani setelah seksi N di-seal dengan tanda tangan sesi sekali-pakai.
+- **Tolerance window.** Default 5, konfigurabel per `exam_group`. `decrement-tolerance` hanya boleh −1 per panggilan; pemindahan di luar jendela bergulir 60 detik ditolak.
+- **Lock dan release.** Sesi terkunci saat tolerance habis; hanya admin yang melepas, lewat `/admin/grades/{grade}/release`.
+- **Admin TOTP.** CRUD soal, import CSV, paket, dan ambang dilindungi TOTP di `/admin/two-factor/setup`.
+- **Snapshot.** `grade_answers.question_snapshot` dan `grades.threshold_snapshot` menyimpan soal dan ambang pada saat ujian, jadi hasil final tetap terbaca walau bank soal atau ambang berubah.
+- **Penilaian atomik.** `GradingService::finish` berjalan dalam satu transaksi ber-`lockForUpdate`; submit kedua menolak 409, bukan menimpa.
+- **Rate limit** pada auth (`login`/`register`) dan heartbeat koneksi; jawaban tidak disimpan di server sebelum `exam-end` (resume attempt sengaja tidak ada).
 
 ## Aturan penilaian GONIP (MVP)
 
@@ -73,7 +53,17 @@ php artisan serve
 ```
 
 1. Seeder demo memasang paket **SIMULASI SKD DEMO** (TWK/TIU/TKP, 10 soal placeholder per seksi) + ambang demo (track `demo`, terikat paket — baris resmi 674/2026 tetap utuh).
-2. Login sebagai owner demo: `demo@gonip.test` / `rahasia123` (sudah terverifikasi, sudah punya akses seed).
+2. Login sebagai owner demo: `demo@gonip.test` / `rahasia123` (sudah terverifikasi, sudah punya akses seed). **Hanya untuk lingkungan dev** — jangan pernah dipakai di instance publik.
 3. Buka dashboard → **Mulai Tryout** → kerjakan seksi berurutan; pindah tab mengurangi tolerance; submit → hasil Lolos/Gugur → review per soal → unduh PDF → peringkat.
 4. Admin: buat user dengan `role=admin`, aktifkan TOTP di `/admin/two-factor/setup`, lalu kelola soal/import CSV/paket/ambang di `/admin`. Kunci tolerance habis hanya bisa dilepas admin via tombol release.
 5. Soal asli masuk lewat `/admin/import` (CSV) — seeder demo hanya placeholder.
+
+## Roadmap
+
+- **M2 — uang:** `voucher_category`/`lesson_category`/`exam_group` publik, wallet + buy-exam, Midtrans Snap + webhook, toggle toko. Skema `wallet_entries` dan `voucher_categories` sudah ada sejak M1, tapi belum ada jalur tulisnya.
+- **M3 — publik:** registrasi terbuka, landing statis + link paket, analitik Skor per sub-materi, peringkat anonim opsional. Perlu konfigurasi produksi: database server, queue worker, cache nyata, mail sungguhan (`.env.example` sekarang sqlite + `log` + driver `database`).
+- **M4 — pertumbuhan:** kurator dan penulis soal, paket SKB jabatan, evaluasi Google OAuth, scale-out (queue Redis) bila konkurensi melewati kapasitas.
+
+## Lisensi
+
+Kode aplikasi ini milik pemegang repo dan tidak dilisensikan untuk penggunaan ulang — lihat `LICENSE`. Proyek ini berjalan di atas [Laravel](https://laravel.com) framework yang open-source di bawah [lisensi MIT](https://opensource.org/licenses/MIT); atribusi tersebut tetap milik Laravel, dan README ini bukan dokumen Laravel.
