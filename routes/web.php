@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\VerificationController;
+use App\Http\Controllers\Exam\SectionController;
+use App\Http\Controllers\Exam\StartController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Home', ['greeting' => 'GONIP']);
@@ -31,6 +33,16 @@ Route::post('/email/verification-notification', [VerificationController::class, 
 
 // Placeholder sampai Task 6 membangun dashboard sungguhan.
 Route::inertia('/user/dashboard', 'User/Dashboard')->middleware(['auth', 'verified'])->name('user.dashboard');
+
+// Sesi ujian
+Route::middleware(['auth'])->group(function () {
+    Route::inertia('/user/exam-groups/{examGroup}', 'Exam/Show')
+        ->middleware('verified')
+        ->name('exam.show');
+    Route::post('/user/exam-groups/{examGroup}/start', StartController::class)->name('exam.start');
+    Route::get('/user/exams/{exam}/grades/{grade}/sections/{n}', [SectionController::class, 'show'])
+        ->whereNumber('n')->name('exam.section');
+});
 
 // Admin: halaman TOTP hanya gate role (mode 'role') supaya tidak loop redirect.
 Route::middleware(['auth', 'admin:role'])->prefix('/admin/two-factor')->group(function () {

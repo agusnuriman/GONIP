@@ -16,11 +16,15 @@ const submit = () =>
     <div class="mx-auto max-w-md py-16">
         <h1 class="mb-2 text-2xl font-bold">Verifikasi Dua Langkah (TOTP)</h1>
         <p class="mb-6 text-sm text-slate-600">
-            Tambahkan akun ini ke aplikasi authenticator (Google Authenticator, Aegis, 1Password),
-            lalu masukkan kode 6 digit untuk mengaktifkan panel admin. Berlaku 8 jam per konfirmasi.
+            Tambahkan akun ini ke aplikasi authenticator (Google Authenticator,
+            Aegis, 1Password), lalu masukkan kode 6 digit untuk mengaktifkan
+            panel admin. Berlaku 8 jam per konfirmasi.
         </p>
 
-        <div v-if="confirmed" class="mb-4 rounded bg-green-50 px-3 py-2 text-sm text-green-800">
+        <div
+            v-if="confirmed"
+            class="mb-4 rounded bg-green-50 px-3 py-2 text-sm text-green-800"
+        >
             TOTP sudah aktif. Masukkan kode untuk melanjutkan sesi admin.
         </div>
 
@@ -28,7 +32,9 @@ const submit = () =>
             <p class="mb-1 font-semibold">Secret manual</p>
             <code class="break-all select-all">{{ secret }}</code>
             <p class="mt-3 mb-1 font-semibold">Provisioning URI</p>
-            <code class="break-all select-all text-xs">{{ provisioningUri }}</code>
+            <code class="break-all select-all text-xs">{{
+                provisioningUri
+            }}</code>
         </div>
 
         <form class="space-y-3" @submit.prevent="submit">
@@ -43,7 +49,9 @@ const submit = () =>
                     class="mt-1 w-full rounded border px-3 py-2 tracking-widest"
                     placeholder="123456"
                 />
-                <p v-if="form.errors.code" class="mt-1 text-sm text-red-600">{{ form.errors.code }}</p>
+                <p v-if="form.errors.code" class="mt-1 text-sm text-red-600">
+                    {{ form.errors.code }}
+                </p>
             </div>
             <button
                 type="submit"
