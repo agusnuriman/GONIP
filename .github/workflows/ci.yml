@@ -1,0 +1,66 @@
+# Gerbang CI GONIP: pasang dependensi dari lock file, build + typecheck frontend,
+# lalu jalankan seluruh suite Pest.
+#
+# Suite memakai sqlite :memory: (phpunit.xml), jadi tidak perlu service database.
+# Hanya tests/Db yang membuka database sqlite berbentuk file, dan itu boleh ditulis
+# di runner ubuntu biasa.
+#
+# PHP 8.5 = versi yang dipakai dev (Herd). composer.json minta php ^8.3, jadi naik
+# atau turun satu minor tidak memblokir install.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }} / Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5']
+        node: ['22']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: bcmath, curl, dom, fileinfo, intl, mbstring, openssl, pdo_sqlite, sqlite3, tokenizer, xml, zip
+          coverage: none
+          cache: dependencies
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Typecheck frontend
+        run: npm run typecheck
+
+      - name: Prepare application env
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: Run test suite
+        run: vendor/bin/pest --compact
