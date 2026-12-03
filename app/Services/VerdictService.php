@@ -35,7 +35,7 @@ class VerdictService
         return ($g->total_raw ?? 0) >= $pg->total_min ? 'pass' : 'fail';
     }
 
-    private static function thresholdFor(Grade $g): ?PassingGrade
+    public static function thresholdFor(Grade $g): ?PassingGrade
     {
         $active = $g->examGroup?->activePassingGrade;
         $year = $active?->year ?? (int) now()->format('Y');

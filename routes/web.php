@@ -14,6 +14,9 @@ use App\Http\Controllers\Exam\SectionController;
 use App\Http\Controllers\Exam\StartController;
 use App\Http\Controllers\Exam\ToleranceController;
 use App\Http\Controllers\Exam\UnblockedController;
+use App\Http\Controllers\Grade\PdfController;
+use App\Http\Controllers\Grade\RankController;
+use App\Http\Controllers\Grade\ReviewController;
 use App\Models\Grade;
 use Illuminate\Support\Facades\Route;
 
@@ -57,8 +60,14 @@ Route::middleware(['auth'])->group(function () {
         ->name('exam.unblocked');
     Route::post('/user/exams/{exam}/grades/{grade}/exam-end', [EndController::class, 'store'])
         ->name('exam.end');
-    Route::get('/user/grades/{grade}', [EndController::class, 'show'])
+    Route::get('/user/grades/{grade}', [ReviewController::class, 'show'])
         ->name('grade.show');
+    Route::get('/user/grades/{grade}/questions', [ReviewController::class, 'questions'])
+        ->name('grade.questions');
+    Route::get('/user/grades/{grade}/download-pdf', PdfController::class)
+        ->name('grade.pdf');
+    Route::get('/user/exam-groups/{examGroup}/ranking', RankController::class)
+        ->name('exam-groups.ranking');
 });
 
 // Admin: halaman TOTP hanya gate role (mode 'role') supaya tidak loop redirect.
