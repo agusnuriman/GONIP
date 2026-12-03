@@ -37,7 +37,11 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            //
+            'flash' => [
+                'ok' => fn () => $request->session()->get('ok'),
+                'import_failed' => fn () => $request->session()->get('import_failed'),
+                'errors' => fn () => $request->session()->get('errors')?->getBag('default')->all() ?? [],
+            ],
         ];
     }
 }

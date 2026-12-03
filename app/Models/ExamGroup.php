@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'lesson_category_id', 'duration_minutes', 'tolerance_max', 'shop_visible', 'starts_at', 'ends_at'])]
+#[Fillable(['name', 'lesson_category_id', 'duration_minutes', 'tolerance_max', 'shop_visible', 'starts_at', 'ends_at', 'active_passing_grade_id'])]
 class ExamGroup extends Model
 {
     use HasFactory;
@@ -33,6 +33,11 @@ class ExamGroup extends Model
     public function exams(): HasMany
     {
         return $this->hasMany(Exam::class);
+    }
+
+    public function activePassingGrade(): BelongsTo
+    {
+        return $this->belongsTo(PassingGrade::class, 'active_passing_grade_id');
     }
 
     public function users(): BelongsToMany

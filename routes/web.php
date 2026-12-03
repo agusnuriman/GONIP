@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Admin\ExamGroupController;
+use App\Http\Controllers\Admin\ImportController;
+use App\Http\Controllers\Admin\PassingGradeController;
+use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\VerificationController;
@@ -26,3 +31,24 @@ Route::post('/email/verification-notification', [VerificationController::class, 
 
 // Placeholder sampai Task 6 membangun dashboard sungguhan.
 Route::inertia('/user/dashboard', 'User/Dashboard')->middleware(['auth', 'verified'])->name('user.dashboard');
+
+// Admin: halaman TOTP hanya gate role (mode 'role') supaya tidak loop redirect.
+Route::middleware(['auth', 'admin:role'])->prefix('/admin/two-factor')->group(function () {
+    Route::get('/setup', [TwoFactorController::class, 'setup'])->name('admin.two-factor.setup');
+    Route::post('/enable', [TwoFactorController::class, 'enable'])->name('admin.two-factor.enable');
+});
+
+Route::middleware(['auth', 'admin'])->prefix('/admin')->group(function () {
+    Route::redirect('/', '/admin/questions');
+    Route::get('/questions', [QuestionController::class, 'index'])->name('admin.questions.index');
+    Route::post('/questions', [QuestionController::class, 'store'])->name('admin.questions.store');
+    Route::get('/questions/{question}/edit', [QuestionController::class, 'edit'])->name('admin.questions.edit');
+    Route::put('/questions/{question}', [QuestionController::class, 'update'])->name('admin.questions.update');
+    Route::delete('/questions/{question}', [QuestionController::class, 'destroy'])->name('admin.questions.destroy');
+    Route::get('/import', [ImportController::class, 'form'])->name('admin.import.form');
+    Route::post('/import', [ImportController::class, 'store'])->name('admin.import.store');
+    Route::get('/exam-groups', [ExamGroupController::class, 'index'])->name('admin.exam-groups.index');
+    Route::put('/exam-groups/{examGroup}', [ExamGroupController::class, 'update'])->name('admin.exam-groups.update');
+    Route::get('/passing-grades', [PassingGradeController::class, 'index'])->name('admin.passing-grades.index');
+    Route::put('/passing-grades/{passingGrade}', [PassingGradeController::class, 'update'])->name('admin.passing-grades.update');
+});
