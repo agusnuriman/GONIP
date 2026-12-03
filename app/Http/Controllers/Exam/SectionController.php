@@ -20,6 +20,7 @@ class SectionController extends Controller
     public function show(Request $request, Exam $exam, Grade $grade, int $n): Response
     {
         $user = $request->user();
+        abort_if($grade->isLocked(), 423, 'Sesi terkunci, hubungi admin.');
         abort_unless($grade->user_id === $user->id, 403);
         abort_if($grade->status !== 'in_progress', 403, 'Sesi sudah ditutup.');
         ExamAccess::assertUsable($user, $grade->examGroup);
@@ -64,6 +65,7 @@ class SectionController extends Controller
             ],
             'grade' => [
                 'id' => $grade->id,
+                'exam_group_id' => $grade->exam_group_id,
                 'tolerance_left' => $grade->tolerance_left,
                 'deadline_at' => $grade->deadline_at?->toIso8601String(),
                 'current_section' => $grade->current_section,

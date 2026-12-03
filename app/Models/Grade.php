@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'exam_group_id', 'user_id', 'exam_id', 'status', 'started_at', 'deadline_at',
     'tolerance_left', 'current_section', 'sections_done', 'total_raw',
-    'twk_raw', 'tiu_raw', 'tkp_raw', 'verdict', 'submitted_at',
+    'twk_raw', 'tiu_raw', 'tkp_raw', 'verdict', 'submitted_at', 'locked_at',
 ])]
 class Grade extends Model
 {
@@ -23,6 +23,7 @@ class Grade extends Model
             'started_at' => 'datetime',
             'deadline_at' => 'datetime',
             'submitted_at' => 'datetime',
+            'locked_at' => 'datetime',
             'sections_done' => 'array',
             'tolerance_left' => 'integer',
             'current_section' => 'integer',
@@ -51,5 +52,25 @@ class Grade extends Model
     public function gradeAnswers(): HasMany
     {
         return $this->hasMany(GradeAnswer::class);
+    }
+
+    public function gradeEvents(): HasMany
+    {
+        return $this->hasMany(GradeEvent::class);
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->locked_at !== null;
+    }
+
+    /** Lepas kunci oleh admin (satu-satunya jalur unlock). */
+    public function release(): void
+    {
+        if (! $this->isLocked()) {
+            return;
+        }
+        $this->forceFill(['locked_at' => null])->save();
+        GradeEvent::record($this, 'released');
     }
 }

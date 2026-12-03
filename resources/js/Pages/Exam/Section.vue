@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Link } from "@inertiajs/vue3";
 import ExamLayout from "@/Layouts/ExamLayout.vue";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 
@@ -19,6 +18,7 @@ const props = defineProps<{
     };
     grade: {
         id: number;
+        exam_group_id: number;
         tolerance_left: number;
         deadline_at: string | null;
         current_section: number;
@@ -29,6 +29,60 @@ const props = defineProps<{
 
 const answers = reactive<Record<number, string>>({});
 const answeredCount = computed(() => Object.keys(answers).length);
+
+// tolerance + lock: POST decrement sebelum pindah sesi (fetch keepalive, JSON)
+const locked = ref(false);
+const toleranceLeft = ref(props.grade.tolerance_left);
+const decrementUrl = `/user/exams/${props.exam.id}/grades/${props.grade.id}/decrement-tolerance`;
+const unblockedUrl = `/user/exam-groups/${props.grade.exam_group_id}/grades/${props.grade.id}/unblocked`;
+let poll: number | undefined;
+
+async function nextSection() {
+    if (!props.nextSectionUrl) return;
+    try {
+        const res = await fetch(decrementUrl, {
+            method: "POST",
+            headers: {
+                "X-CSRF-TOKEN": document
+                    .querySelector('meta[name="csrf-token"]')
+                    ?.getAttribute("content"),
+            },
+            keepalive: true,
+        });
+        if (res.status === 423 || res.status === 422) {
+            const body = await res.json().catch(() => null);
+            if (body?.locked || toleranceLeft.value <= 0) return enterLocked();
+        }
+        if (res.ok) {
+            const body = await res.json();
+            toleranceLeft.value = body.tolerance_left;
+            if (body.locked) return enterLocked();
+        }
+    } catch {
+        /* koneksi putus → tetap lanjut, server yang penegak */
+    }
+    window.location.href = props.nextSectionUrl;
+}
+
+function enterLocked() {
+    locked.value = true;
+    poll = window.setInterval(async () => {
+        try {
+            const res = await fetch(unblockedUrl, {
+                credentials: "same-origin",
+            });
+            const body = await res.json();
+            if (body?.unlocked) {
+                window.clearInterval(poll);
+                window.location.reload();
+            }
+        } catch {
+            /* coba lagi pada tick berikutnya */
+        }
+    }, 5000);
+}
+
+onBeforeUnmount(() => window.clearInterval(poll));
 
 // countdown ke deadline_at (display only; penegakan waktu di server, Task 7)
 const now = ref(Date.now());
@@ -50,13 +104,27 @@ const remaining = computed(() => {
 
 <template>
     <ExamLayout>
+        <div
+            v-if="locked"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/95 text-white"
+        >
+            <div class="max-w-sm text-center">
+                <p class="mb-2 text-xl font-bold">Sesi Dikunci</p>
+                <p class="mb-4 text-sm text-slate-300">
+                    Toleransi pindah sesi habis. Hubungi admin untuk dibolehkan
+                    melanjutkan — halaman ini memeriksa otomatis.
+                </p>
+                <p class="text-xs text-slate-400">Menunggu rilis admin…</p>
+            </div>
+        </div>
+
         <div class="mb-6 flex items-center justify-between">
             <div>
                 <h1 class="text-xl font-bold">{{ exam.title }}</h1>
                 <p class="text-sm text-slate-500">
                     Seksi {{ exam.section_no }} ·
                     {{ exam.lesson_category ?? "—" }} · toleransi tersisa
-                    {{ grade.tolerance_left }}
+                    {{ toleranceLeft }}
                 </p>
             </div>
             <div
@@ -95,13 +163,14 @@ const remaining = computed(() => {
             <p class="text-sm text-slate-500">
                 {{ answeredCount }}/{{ questions.length }} dijawab
             </p>
-            <Link
+            <button
                 v-if="nextSectionUrl"
-                :href="nextSectionUrl"
-                class="rounded bg-blue-700 px-5 py-2 text-white"
+                class="rounded bg-blue-700 px-5 py-2 text-white disabled:opacity-50"
+                :disabled="locked"
+                @click="nextSection"
             >
                 Seksi Berikutnya →
-            </Link>
+            </button>
             <button
                 v-else
                 disabled

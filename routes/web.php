@@ -8,11 +8,19 @@ use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\VerificationController;
+use App\Http\Controllers\Exam\ConnectionController;
 use App\Http\Controllers\Exam\SectionController;
 use App\Http\Controllers\Exam\StartController;
+use App\Http\Controllers\Exam\ToleranceController;
+use App\Http\Controllers\Exam\UnblockedController;
+use App\Models\Grade;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Home', ['greeting' => 'GONIP']);
+
+// Heartbeat koneksi client — publik, throttle 30/menit.
+Route::get('/check-connection', ConnectionController::class)
+    ->middleware('throttle:30,1')->name('check-connection');
 
 Route::post('/register', RegisterController::class)->middleware('throttle:auth-slow')->name('register');
 Route::post('/login', LoginController::class)->middleware('throttle:auth-slow')->name('login');
@@ -42,6 +50,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/user/exam-groups/{examGroup}/start', StartController::class)->name('exam.start');
     Route::get('/user/exams/{exam}/grades/{grade}/sections/{n}', [SectionController::class, 'show'])
         ->whereNumber('n')->name('exam.section');
+    Route::post('/user/exams/{exam}/grades/{grade}/decrement-tolerance', ToleranceController::class)
+        ->name('exam.tolerance');
+    Route::get('/user/exam-groups/{examGroup}/grades/{grade}/unblocked', UnblockedController::class)
+        ->name('exam.unblocked');
 });
 
 // Admin: halaman TOTP hanya gate role (mode 'role') supaya tidak loop redirect.
@@ -63,4 +75,9 @@ Route::middleware(['auth', 'admin'])->prefix('/admin')->group(function () {
     Route::put('/exam-groups/{examGroup}', [ExamGroupController::class, 'update'])->name('admin.exam-groups.update');
     Route::get('/passing-grades', [PassingGradeController::class, 'index'])->name('admin.passing-grades.index');
     Route::put('/passing-grades/{passingGrade}', [PassingGradeController::class, 'update'])->name('admin.passing-grades.update');
+    Route::post('/grades/{grade}/release', function (Grade $grade) {
+        $grade->release();
+
+        return back();
+    })->name('admin.grades.release');
 });
