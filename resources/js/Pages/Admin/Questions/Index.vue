@@ -55,6 +55,14 @@ const remove = (q: Question) => {
         useForm({}).delete(`/admin/questions/${q.id}`);
     }
 };
+
+// Jalur PUT /admin/questions/{id}/status sudah ada di server dan merupakan satu-satunya
+// cara draft hasil import masuk ke ujian. Tanpa tombolnya, bank soal terisi tapi paket
+// tetap kosong dan tidak ada yang memberi tahu admin.
+const togglePublish = (q: Question) =>
+    useForm({
+        status: q.status === "published" ? "draft" : "published",
+    }).put(`/admin/questions/${q.id}/status`, { preserveScroll: true });
 </script>
 
 <template>
@@ -178,6 +186,16 @@ const remove = (q: Question) => {
                     <td class="py-2 pr-2">{{ q.status }}</td>
                     <td class="py-2 pr-2">{{ q.key }}</td>
                     <td class="py-2 space-x-2">
+                        <button
+                            class="underline"
+                            @click="togglePublish(q)"
+                        >
+                            {{
+                                q.status === "published"
+                                    ? "Jadikan draft"
+                                    : "Publikasikan"
+                            }}
+                        </button>
                         <Link
                             :href="`/admin/questions/${q.id}/edit`"
                             class="underline"

@@ -59,7 +59,15 @@ const submit = () =>
 
         <form class="space-y-4" @submit.prevent="submit">
             <div class="grid grid-cols-2 gap-3">
-                <select v-model="form.exam_id" class="rounded border px-2 py-2">
+                <!-- Server membuang exam_id pada update (QuestionController::update), jadi
+                   dropdown yang bisa diubah hanya menjanjikan hal yang tidak terjadi:
+                   soal kelihatan pindah paket lalu kembali ke paket lama saat daftar
+                   dimuat ulang. Dinonaktifkan supaya layarnya jujur. -->
+                <select
+                    v-model="form.exam_id"
+                    disabled
+                    class="rounded border bg-slate-100 px-2 py-2 text-slate-500"
+                >
                     <option v-for="e in exams" :key="e.id" :value="e.id">
                         {{ e.exam_group.name }} — {{ e.title }}
                     </option>
@@ -69,6 +77,9 @@ const submit = () =>
                     <option value="tinggi">Tinggi</option>
                 </select>
             </div>
+            <p class="text-xs text-slate-500">
+                Paket soal tidak bisa dipindah dari layar ini.
+            </p>
             <input
                 v-model="form.materi"
                 placeholder="Materi"
