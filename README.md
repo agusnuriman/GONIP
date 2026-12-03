@@ -59,7 +59,7 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 ## Aturan penilaian GONIP (MVP)
 
-- TWK/TIU: 1 poin per jawaban benar; salah atau kosong 0.
+- TWK/TIU: 5 poin per jawaban benar; salah atau kosong 0 (maks TWK 150 = 30 soal, TIU 175 = 35 soal).
 - TKP (disederhanakan, disamakan CAT BKN pembulatan sederhana): 5 bila sama dengan kunci, jawaban lain 1, kosong 0.
 - Verdict terhadap tabel `passing_grades` (default terpasang KepmenPANRB 674/2026, umum: TWK 65 / TIU 80 / TKP 166 / kumulatif 311) — komponen yang disyaratkan harus lolos tanpa kompensasi antar bagian, lalu kumulatif >= total_min. Tidak ada baris ambang untuk tahun paket → verdict `na`.
 
