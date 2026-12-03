@@ -32,10 +32,18 @@ class QuestionCsvImporter
             $line++;
 
             if ($line === 1) {
-                if (count($data) !== count(self::COLUMNS)) {
+                // Excel menyimpan CSV UTF-8 dengan BOM; buang sebelum bandingkan nama kolom.
+                $data[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $data[0]);
+                $header = array_map(fn ($v) => strtolower(trim(is_string($v) ? $v : '')), $data);
+
+                // Nama DAN urutan dicek, bukan jumlahnya saja: header yang kolomnya
+                // ditukar tetap 13 kolom tapi membuat kunci jawaban geser diam-diam.
+                // Perbandingan tidak peka huruf: kolom opsi bernama A-E, penulis file
+                // bisa saja mengetiknya a-e.
+                if ($header !== array_map('strtolower', self::COLUMNS)) {
                     fclose($handle);
 
-                    return new ImportReport(0, ['baris 1: header harus 13 kolom sesuai format']);
+                    return new ImportReport(0, ['baris 1: header harus 13 kolom dengan nama dan urutan persis: '.implode(',', self::COLUMNS)]);
                 }
                 continue;
             }
@@ -109,6 +117,22 @@ class QuestionCsvImporter
     private static function validateRow(array $row): array
     {
         $errors = [];
+
+        // Byte non-UTF-8 (file CSV ber-encoding CP-1252) lolos ke database lalu membuat
+        // json_encode respons Inertia menghasilkan null. Ditolak di sini, sekali per baris.
+        foreach ($row as $kolom => $nilai) {
+            if (! mb_check_encoding($nilai, 'UTF-8')) {
+                return ["kolom $kolom bukan UTF-8, simpan file sebagai CSV UTF-8"];
+            }
+        }
+
+        if (mb_strlen($row['materi']) > 255) {
+            $errors[] = 'materi lebih dari 255 karakter';
+        }
+
+        if (mb_strlen($row['indikator']) > 255) {
+            $errors[] = 'indikator lebih dari 255 karakter';
+        }
 
         if (! in_array($row['tingkat'], ['sedang', 'tinggi'], true)) {
             $errors[] = "tingkat harus sedang/tinggi, dapat '{$row['tingkat']}'";

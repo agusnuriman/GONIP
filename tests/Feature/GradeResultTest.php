@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\Grade;
+use App\Models\PassingGrade;
 use App\Models\Question;
 use App\Models\User;
+use App\Services\VerdictService;
 
 it('orders equal totals by TKP then TIU then TWK', function () {
     [$user, $group] = gradingFixture(['TWK' => [['key' => 'A']]]);
@@ -95,4 +97,49 @@ it('anonymizes other users on the ranking board', function () {
     $other = collect($rows)->firstWhere('mine', false);
     expect($other['name'])->not->toContain('Halo Dunia')
         ->and($other['name'])->toMatch('/^[A-Z]\.*$/');
+});
+
+// Review utuh 2026-12-03 (Minor M2): hasil yang waktu dinilai tidak punya ambang
+// (verdict 'na', snapshot kosong) sempat menampilkan angka ambang yang baru dibuat
+// setelah ujian, seolah-olah peserta itu dulu dinilai terhadap angka tersebut.
+it('tidak menempelkan ambang yang baru dibuat pada hasil yang waktu itu na', function () {
+    [$user, $group, $grade] = gradingFixture(['TWK' => [['key' => 'A']]]);
+    $grade->forceFill([
+        'status' => 'final', 'submitted_at' => now(), 'verdict' => 'na',
+        'threshold_snapshot' => null,
+        'twk_raw' => 5, 'tiu_raw' => 0, 'tkp_raw' => 0, 'total_raw' => 5,
+    ])->save();
+
+    PassingGrade::create([
+        'year' => (int) now()->format('Y'), 'track' => 'umum',
+        'twk_min' => 65, 'tiu_min' => 80, 'tkp_min' => 166, 'total_min' => 311,
+    ]);
+
+    expect(VerdictService::displayThreshold($grade->fresh()))->toBeNull();
+
+    $this->actingAs($user);
+    $props = inertiaProps($this->get("/user/grades/{$grade->id}")->assertOk());
+    foreach ($props['components'] as $baris) {
+        expect($baris['min'])->toBeNull()->and($baris['pass'])->toBeNull();
+    }
+
+    // PDF memakai keputusan yang sama, dan tetap harus bisa dirender.
+    $this->get("/user/grades/{$grade->id}/download-pdf")->assertOk();
+});
+
+it('masih mengambil ambang hidup untuk hasil final tanpa snapshot yang memang dinilai', function () {
+    // Sisi lain kaidah yang sama: grade lama (pra fitur snapshot) yang verdict-nya
+    // pass/fail tetap memakai baris ambang hidup, bukan ikut jadi kosong.
+    [$user, $group, $grade] = gradingFixture(['TWK' => [['key' => 'A']]]);
+    PassingGrade::create([
+        'year' => (int) now()->format('Y'), 'track' => 'umum',
+        'twk_min' => 65, 'tiu_min' => 80, 'tkp_min' => 166, 'total_min' => 311,
+    ]);
+    $grade->forceFill([
+        'status' => 'final', 'submitted_at' => now(), 'verdict' => 'fail',
+        'threshold_snapshot' => null, 'twk_raw' => 5, 'total_raw' => 5,
+    ])->save();
+
+    $pg = VerdictService::displayThreshold($grade->fresh());
+    expect($pg)->not->toBeNull()->and($pg->twk_min)->toBe(65);
 });

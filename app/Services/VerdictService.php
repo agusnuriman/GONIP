@@ -47,4 +47,25 @@ class VerdictService
 
         return PassingGrade::forYear($year);
     }
+
+    /**
+     * Ambang yang boleh ditampilkan untuk hasil ini, dipakai layar hasil dan PDF.
+     *
+     * Snapshot adalah satu-satunya catatan tentang angka yang berlaku saat grading. Untuk
+     * grade tanpa snapshot (pra fitur snapshot), hanya hasil yang memang dinilai terhadap
+     * sebuah ambang boleh membaca baris hidup: hasil 'na' tidak pernah punya ambang, jadi
+     * angka yang dibuat setelah ujian tidak boleh menempel pada sejarah peserta.
+     */
+    public static function displayThreshold(Grade $g): ?object
+    {
+        if ($g->threshold_snapshot) {
+            return (object) $g->threshold_snapshot;
+        }
+
+        if (in_array($g->verdict, ['pass', 'fail'], true)) {
+            return self::thresholdFor($g);
+        }
+
+        return null;
+    }
 }

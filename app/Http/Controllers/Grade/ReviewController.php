@@ -22,9 +22,7 @@ class ReviewController extends Controller
     {
         abort_unless($grade->user_id === $request->user()->id, 403);
 
-        $pg = $grade->threshold_snapshot
-            ? (object) $grade->threshold_snapshot
-            : VerdictService::thresholdFor($grade);
+        $pg = VerdictService::displayThreshold($grade);
         $components = collect([
             ['name' => 'TWK', 'score' => $grade->twk_raw, 'min' => $pg?->twk_min],
             ['name' => 'TIU', 'score' => $grade->tiu_raw, 'min' => $pg?->tiu_min],

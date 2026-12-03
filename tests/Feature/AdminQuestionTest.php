@@ -74,3 +74,16 @@ it('promotes a user via app:make-admin', function () {
 
     expect($user->fresh()->role)->toBe('admin');
 });
+
+// Review utuh 2026-12-03 (Important I6): halaman setup dan enable TOTP tidak dibatasi,
+// jadi kode 6 angka bisa ditebak tanpa batas. Rute login sudah pakai throttle, ini belum.
+it('membatasi percobaan kode TOTP saat enable', function () {
+    $this->actingAs(adminWithTotp());
+    $this->get('/admin/two-factor/setup'); // buat secret supaya enable tidak gagal lebih awal
+
+    for ($i = 0; $i < 5; $i++) {
+        $this->post('/admin/two-factor/enable', ['code' => '000000']);
+    }
+
+    $this->post('/admin/two-factor/enable', ['code' => '000000'])->assertStatus(429);
+});

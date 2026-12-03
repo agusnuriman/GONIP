@@ -75,9 +75,10 @@ Route::middleware(['auth'])->group(function () {
 });
 
 // Admin: halaman TOTP hanya gate role (mode 'role') supaya tidak loop redirect.
+// Enable dibatasi 5/menit: tanpa ini kode 6 angka bisa ditebak tanpa batas.
 Route::middleware(['auth', 'admin:role'])->prefix('/admin/two-factor')->group(function () {
     Route::get('/setup', [TwoFactorController::class, 'setup'])->name('admin.two-factor.setup');
-    Route::post('/enable', [TwoFactorController::class, 'enable'])->name('admin.two-factor.enable');
+    Route::post('/enable', [TwoFactorController::class, 'enable'])->middleware('throttle:5,1')->name('admin.two-factor.enable');
 });
 
 Route::middleware(['auth', 'admin'])->prefix('/admin')->group(function () {

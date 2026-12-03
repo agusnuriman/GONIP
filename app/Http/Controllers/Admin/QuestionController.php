@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Exam;
+use App\Models\Grade;
 use App\Models\Question;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,7 @@ class QuestionController
 
     public function update(Request $request, Question $question): RedirectResponse
     {
+        $this->guardBankQuiet($question->exam);
         $data = $this->validated($request);
         unset($data['exam_id']);
 
@@ -63,6 +65,7 @@ class QuestionController
     /** Publish/unpublish — tanpa jalur ini hasil import & create draft tak pernah tampil di ujian. */
     public function status(Request $request, Question $question): RedirectResponse
     {
+        $this->guardBankQuiet($question->exam);
         $data = $request->validate(['status' => ['required', 'in:draft,published']]);
 
         $question->update($data);
@@ -73,12 +76,37 @@ class QuestionController
     public function destroy(Question $question): RedirectResponse
     {
         $exam = $question->exam;
+        $this->guardBankQuiet($exam);
         $question->delete();
         if ($exam) {
             $exam->update(['questions_count' => $exam->questions()->count()]);
         }
 
         return back()->with('ok', 'Soal dihapus (soft delete).');
+    }
+
+    /**
+     * Bank soal paket yang sedang dipakai peserta tidak boleh berubah.
+     *
+     * GradingService membaca ulang soal published pada saat sesi ditutup, jadi ubah kunci,
+     * lepas publish, atau hapus di tengah ujian menghasilkan nilai atas soal yang tidak
+     * pernah dilihat peserta. Draft baru boleh dibuat (tetap draft sampai ada jeda).
+     */
+    private function guardBankQuiet(?Exam $exam): void
+    {
+        if (! $exam) {
+            return;
+        }
+
+        $open = Grade::where('exam_group_id', $exam->exam_group_id)
+            ->where('status', 'in_progress')
+            ->count();
+
+        abort_if(
+            $open > 0,
+            409,
+            "Paket ini punya $open sesi ujian berjalan. Tunggu sesi selesai atau kedaluwarsa (php artisan grades:expire) sebelum mengubah bank soal.",
+        );
     }
 
     /**
