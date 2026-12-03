@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'exam_group_id', 'user_id', 'exam_id', 'status', 'started_at', 'deadline_at',
     'tolerance_left', 'current_section', 'sections_done', 'total_raw',
     'twk_raw', 'tiu_raw', 'tkp_raw', 'verdict', 'submitted_at', 'locked_at',
+    'threshold_snapshot',
 ])]
 class Grade extends Model
 {
@@ -25,6 +26,7 @@ class Grade extends Model
             'submitted_at' => 'datetime',
             'locked_at' => 'datetime',
             'sections_done' => 'array',
+            'threshold_snapshot' => 'array',
             'tolerance_left' => 'integer',
             'current_section' => 'integer',
             'total_raw' => 'integer',

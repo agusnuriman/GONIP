@@ -19,7 +19,10 @@ class PdfController extends Controller
         abort_unless($grade->user_id === $request->user()->id, 403);
         abort_unless($grade->status === 'final', 403);
 
-        $pg = VerdictService::thresholdFor($grade);
+        // snapshot ambang saat grading; fallback ke tabel hidup untuk grade lama
+        $pg = $grade->threshold_snapshot
+            ? (object) $grade->threshold_snapshot
+            : VerdictService::thresholdFor($grade);
 
         $pdf = Pdf::loadView('pdf.result', [
             'grade' => $grade,

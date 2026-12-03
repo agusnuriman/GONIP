@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Exam;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\Grade;
+use App\Services\ExamAccess;
 use App\Services\GradingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,14 +16,14 @@ use Illuminate\Http\Request;
  */
 class EndController extends Controller
 {
-    private const GRACE_SECONDS = 90;
-
     public function store(Request $request, Exam $exam, Grade $grade): RedirectResponse
     {
-        abort_if($grade->isLocked(), 423, 'Sesi terkunci, hubungi admin.');
+        // kepemilikan dulu — lock tidak boleh jadi oracle kepemilikan
         abort_unless($grade->user_id === $request->user()->id, 403);
         abort_if($grade->status !== 'in_progress', 409, 'Sesi sudah ditutup.');
-        if ($grade->deadline_at && now()->gt($grade->deadline_at->addSeconds(self::GRACE_SECONDS))) {
+        ExamAccess::expireIfPastDeadline($grade); // Review Focus #6
+        abort_if($grade->isLocked(), 423, 'Sesi terkunci, hubungi admin.');
+        if ($grade->deadline_at && now()->gt($grade->deadline_at->addSeconds(ExamAccess::GRACE_SECONDS))) {
             abort(409, 'Waktu ujian habis.');
         }
 

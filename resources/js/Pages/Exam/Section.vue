@@ -65,11 +65,12 @@ watch(answers, (a) => localStorage.setItem(bufferKey, JSON.stringify(a)), {
 });
 
 const examEndUrl = `/user/exams/${props.exam.id}/grades/${props.grade.id}/exam-end`;
+const submitError = ref<string | null>(null);
 async function submitExam() {
     if (submitted) return;
     submitted = true;
     try {
-        await fetch(examEndUrl, {
+        const res = await fetch(examEndUrl, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -79,8 +80,19 @@ async function submitExam() {
             credentials: "same-origin",
             keepalive: true,
         });
-    } finally {
+        // hanya navigasi kalau server menerima; 4xx berarti belum ternilai
+        if (!res.ok) {
+            submitted = false;
+            submitError.value =
+                res.status === 409
+                    ? "Sesi sudah ditutup di server. Muat ulang halaman hasil."
+                    : `Penilaian ditolak server (${res.status}). Coba lagi.`;
+            return;
+        }
         window.location.href = `/user/grades/${props.grade.id}`;
+    } catch {
+        submitted = false;
+        submitError.value = "Gagal mengirim jawaban. Periksa koneksi, coba lagi.";
     }
 }
 
@@ -91,7 +103,13 @@ function reportHeartbeat() {
         headers: { "X-CSRF-TOKEN": csrf() },
         keepalive: true,
         credentials: "same-origin",
-    }).catch(() => {});
+    })
+        .then((res) => res.ok ? res.json() : null)
+        .then((body) => {
+            // respons server menang: kunci di server → layar kunci lokal
+            if (body?.locked) enterLocked();
+        })
+        .catch(() => {});
 }
 
 // pindah tab / koneksi putus → lapor ke server (decrement keepalive)
@@ -110,29 +128,12 @@ onBeforeUnmount(() => {
     window.removeEventListener("offline", onOffline);
 });
 
-// tolerance + lock: POST decrement sebelum pindah sesi (fetch keepalive, JSON)
+// pindah sesi biasa TIDAK mengonsumsi tolerance — decrement hanya untuk
+// pindah tab / offline / timer habis (kontrak Task 7 & spec).
 let poll: number | undefined;
 
 async function nextSection() {
     if (!props.nextSectionUrl) return;
-    try {
-        const res = await fetch(decrementUrl, {
-            method: "POST",
-            headers: { "X-CSRF-TOKEN": csrf() },
-            keepalive: true,
-        });
-        if (res.status === 423 || res.status === 422) {
-            const body = await res.json().catch(() => null);
-            if (body?.locked || toleranceLeft.value <= 0) return enterLocked();
-        }
-        if (res.ok) {
-            const body = await res.json();
-            toleranceLeft.value = body.tolerance_left;
-            if (body.locked) return enterLocked();
-        }
-    } catch {
-        /* koneksi putus → tetap lanjut, server yang penegak */
-    }
     window.location.href = props.nextSectionUrl;
 }
 
@@ -212,6 +213,12 @@ onBeforeUnmount(() => window.clearInterval(poll));
             <div class="mt-8 flex items-center justify-between border-t pt-4">
                 <p class="text-sm text-slate-500">
                     {{ answeredCount }}/{{ questions.length }} dijawab
+                </p>
+                <p
+                    v-if="submitError"
+                    class="text-sm font-medium text-red-600"
+                >
+                    {{ submitError }}
                 </p>
                 <button
                     v-if="nextSectionUrl"

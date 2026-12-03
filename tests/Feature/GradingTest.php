@@ -13,8 +13,8 @@ it('grades a full submission and stores verdict + total', function () {
 
     $q = Question::whereIn('exam_id', $group->exams()->pluck('id'))->pluck('id', 'stem');
     $answers = [
-        $q['TWK1'] => 'A', $q['TWK2'] => 'B',           // benar: 2
-        $q['TIU1'] => 'C', $q['TIU2'] => 'A',           // 1 benar: 1
+        $q['TWK1'] => 'A', $q['TWK2'] => 'B',           // benar: 5 per soal → 10
+        $q['TIU1'] => 'C', $q['TIU2'] => 'A',           // 1 benar: 5
         $q['TKP1'] => 'E', $q['TKP2'] => 'B',           // benar 5, salah 1 → 6
     ];
 
@@ -23,10 +23,10 @@ it('grades a full submission and stores verdict + total', function () {
 
     $grade->refresh();
     expect($grade->status)->toBe('final')
-        ->and($grade->twk_raw)->toBe(2)
-        ->and($grade->tiu_raw)->toBe(1)
+        ->and($grade->twk_raw)->toBe(10)
+        ->and($grade->tiu_raw)->toBe(5)
         ->and($grade->tkp_raw)->toBe(6)
-        ->and($grade->total_raw)->toBe(9)
+        ->and($grade->total_raw)->toBe(21)
         ->and($grade->verdict)->toBe('na') // belum ada passing grade → na
         ->and($grade->submitted_at)->not->toBeNull();
 
@@ -44,7 +44,7 @@ it('scores unanswered questions as zero but still records them', function () {
         ['answers' => [$ids[0] => 'A']])->assertRedirect();
 
     $grade->refresh();
-    expect($grade->twk_raw)->toBe(1)
+    expect($grade->twk_raw)->toBe(5)
         ->and($grade->gradeAnswers()->count())->toBe(3)
         ->and($grade->gradeAnswers()->where('is_correct', false)->count())->toBe(2);
 });
@@ -65,8 +65,8 @@ it('submits only 20 of 30 answers, the rest are zero', function () {
         ['answers' => $answers])->assertRedirect();
 
     $grade->refresh();
-    expect($grade->tiu_raw)->toBe(20) // 1 per benar, yang kosong nilai 0
-        ->and($grade->total_raw)->toBe(20);
+    expect($grade->tiu_raw)->toBe(100) // 5 per benar (maks 35 soal TIU = 175), yang kosong nilai 0
+        ->and($grade->total_raw)->toBe(100);
 });
 
 it('ignores answer values outside A-E (question scores zero)', function () {
@@ -90,7 +90,8 @@ it('refuses submission past the 90s grace window with 409', function () {
     $this->post("/user/exams/{$grade->exam_id}/grades/{$grade->id}/exam-end",
         ['answers' => []])->assertStatus(409);
 
-    expect($grade->fresh()->status)->toBe('in_progress');
+    // temuan #8: menyentuh sesi yang sudah lewat deadline + grace menandainya expired, bukan menggantung
+    expect($grade->fresh()->status)->toBe('expired');
 });
 
 it('refuses a second submission with 409', function () {
@@ -118,4 +119,24 @@ it('refuses a locked grade with 423', function () {
 
     $this->post("/user/exams/{$grade->exam_id}/grades/{$grade->id}/exam-end",
         ['answers' => []])->assertStatus(423);
+});
+
+it('caps a perfect full paper at the spec maximum of 550', function () {
+    [$user, $group, $grade] = gradingFixture([
+        'TWK' => array_fill(0, 45, ['key' => 'A']),
+        'TIU' => array_fill(0, 35, ['key' => 'A']),
+        'TKP' => array_fill(0, 30, ['key' => 'A']),
+    ]);
+    $this->actingAs($user);
+
+    $ids = Question::whereIn('exam_id', $group->exams()->pluck('id'))->pluck('id');
+    $answers = $ids->mapWithKeys(fn ($id) => [$id => 'A'])->all();
+    $this->post("/user/exams/{$grade->exam_id}/grades/{$grade->id}/exam-end",
+        ['answers' => $answers])->assertRedirect();
+
+    $grade->refresh();
+    expect($grade->twk_raw)->toBe(225)
+        ->and($grade->tiu_raw)->toBe(175)
+        ->and($grade->tkp_raw)->toBe(150)
+        ->and($grade->total_raw)->toBe(550);
 });

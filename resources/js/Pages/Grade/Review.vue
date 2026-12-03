@@ -93,7 +93,7 @@ defineProps<{
                 v-for="(l, i) in questions.links"
                 :key="i"
                 :href="l.url ?? undefined"
-                only="questions"
+                :only="['questions']"
                 preserve-scroll
                 class="cursor-pointer rounded border px-2 py-1"
                 :class="l.active ? 'bg-slate-800 text-white' : 'bg-white'"

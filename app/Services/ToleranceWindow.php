@@ -7,14 +7,13 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Satu decrement tolerance per 60 detik per grade (Review Focus #3).
- * Key cache per slot menit — add() atomik: pemenang slot yang boleh kurangi.
+ * Key tunggal per grade + TTL 60: add() atomik, jadi jendela bergulir
+ * sesungguhnya — slot menit kalender bisa meleset 1s..60s.
  */
 class ToleranceWindow
 {
     public static function allow(Grade $g): bool
     {
-        $slot = now()->format('YmdHi');
-
-        return Cache::add("tol:{$g->id}:{$slot}", 1, 60);
+        return Cache::add("tol:{$g->id}", 1, 60);
     }
 }

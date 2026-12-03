@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['grade_id', 'question_id', 'answer', 'is_correct'])]
+#[Fillable(['grade_id', 'question_id', 'answer', 'is_correct', 'question_snapshot'])]
 class GradeAnswer extends Model
 {
     use HasFactory;
@@ -16,6 +16,7 @@ class GradeAnswer extends Model
     {
         return [
             'is_correct' => 'boolean',
+            'question_snapshot' => 'array',
         ];
     }
 

@@ -98,6 +98,20 @@ it('does not expire grades still inside the grace window', function () {
     expect($g->fresh()->status)->toBe('in_progress');
 });
 
+it('marks a locked grade expired when the user contacts it past the grace window', function () {
+    [$g, $user] = activeGrade(tolerance_left: 0, deadline: now()->subSeconds(120));
+    $this->actingAs($user);
+    $g->forceFill(['locked_at' => now()])->save();
+
+    // Review Focus #6: kontak setelah kedaluwarsa → sesi ditandai expired, bukan menunggu scheduler
+    $this->get("/user/exam-groups/{$g->exam_group_id}/grades/{$g->id}/unblocked")
+        ->assertOk()
+        ->assertJson(['unlocked' => false]);
+
+    expect($g->fresh()->status)->toBe('expired')
+        ->and(GradeEvent::where('grade_id', $g->id)->where('event', 'expired')->exists())->toBeTrue();
+});
+
 it('check-connection is public and answers 200 ok', function () {
     $this->get('/check-connection')->assertOk()->assertSee('ok', false);
 });

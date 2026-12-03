@@ -23,7 +23,8 @@ class PassingGradeController
             'twk_min' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'tiu_min' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'tkp_min' => ['nullable', 'integer', 'min:0', 'max:1000'],
-            'total_min' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            // kolom NOT NULL — nullable di sini = 500 saat simpan
+            'total_min' => ['required', 'integer', 'min:0', 'max:1000'],
             'source_rule' => ['nullable', 'string', 'max:255'],
         ]);
 

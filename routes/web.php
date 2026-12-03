@@ -11,12 +11,14 @@ use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\Exam\ConnectionController;
 use App\Http\Controllers\Exam\EndController;
 use App\Http\Controllers\Exam\SectionController;
+use App\Http\Controllers\Exam\ShowController as ExamShowController;
 use App\Http\Controllers\Exam\StartController;
 use App\Http\Controllers\Exam\ToleranceController;
 use App\Http\Controllers\Exam\UnblockedController;
 use App\Http\Controllers\Grade\PdfController;
 use App\Http\Controllers\Grade\RankController;
 use App\Http\Controllers\Grade\ReviewController;
+use App\Http\Controllers\User\DashboardController;
 use App\Models\Grade;
 use Illuminate\Support\Facades\Route;
 
@@ -26,8 +28,11 @@ Route::inertia('/', 'Home', ['greeting' => 'GONIP']);
 Route::get('/check-connection', ConnectionController::class)
     ->middleware('throttle:30,1')->name('check-connection');
 
-Route::post('/register', RegisterController::class)->middleware('throttle:auth-slow')->name('register');
+// Halaman auth (GET) — form POST-nya ditangani invokable controller yang sama.
+Route::get('/login', [LoginController::class, 'page'])->middleware('guest')->name('login.page');
 Route::post('/login', LoginController::class)->middleware('throttle:auth-slow')->name('login');
+Route::get('/register', [RegisterController::class, 'page'])->middleware('guest')->name('register.page');
+Route::post('/register', RegisterController::class)->middleware('throttle:auth-slow')->name('register');
 Route::post('/logout', function (\Illuminate\Http\Request $request) {
     \Illuminate\Support\Facades\Auth::logout();
     $request->session()->invalidate();
@@ -43,12 +48,11 @@ Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'
 Route::post('/email/verification-notification', [VerificationController::class, 'resend'])
     ->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 
-// Placeholder sampai Task 6 membangun dashboard sungguhan.
-Route::inertia('/user/dashboard', 'User/Dashboard')->middleware(['auth', 'verified'])->name('user.dashboard');
+Route::get('/user/dashboard', DashboardController::class)->middleware(['auth', 'verified'])->name('user.dashboard');
 
 // Sesi ujian
 Route::middleware(['auth'])->group(function () {
-    Route::inertia('/user/exam-groups/{examGroup}', 'Exam/Show')
+    Route::get('/user/exam-groups/{examGroup}', ExamShowController::class)
         ->middleware('verified')
         ->name('exam.show');
     Route::post('/user/exam-groups/{examGroup}/start', StartController::class)->name('exam.start');
@@ -82,6 +86,7 @@ Route::middleware(['auth', 'admin'])->prefix('/admin')->group(function () {
     Route::post('/questions', [QuestionController::class, 'store'])->name('admin.questions.store');
     Route::get('/questions/{question}/edit', [QuestionController::class, 'edit'])->name('admin.questions.edit');
     Route::put('/questions/{question}', [QuestionController::class, 'update'])->name('admin.questions.update');
+    Route::put('/questions/{question}/status', [QuestionController::class, 'status'])->name('admin.questions.status');
     Route::delete('/questions/{question}', [QuestionController::class, 'destroy'])->name('admin.questions.destroy');
     Route::get('/import', [ImportController::class, 'form'])->name('admin.import.form');
     Route::post('/import', [ImportController::class, 'store'])->name('admin.import.store');

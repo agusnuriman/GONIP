@@ -15,6 +15,16 @@ class TwoFactorController
     {
         $user = $request->user();
 
+        // sudah ter-enroll → secret tidak pernah dikirim lagi (kalau tidak,
+        // GET setup jadi jalur bypass 2FA bagi sesi admin yang tersesat)
+        if ($user->totp_confirmed) {
+            return Inertia::render('Admin/TwoFactor/Setup', [
+                'secret' => null,
+                'provisioningUri' => null,
+                'confirmed' => true,
+            ]);
+        }
+
         if (! $user->totp_secret) {
             $totp = TOTP::create();
             $totp->setLabel($user->email);

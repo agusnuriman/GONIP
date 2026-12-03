@@ -60,6 +60,16 @@ class QuestionController
         return redirect('/admin/questions')->with('ok', 'Soal diperbarui.');
     }
 
+    /** Publish/unpublish — tanpa jalur ini hasil import & create draft tak pernah tampil di ujian. */
+    public function status(Request $request, Question $question): RedirectResponse
+    {
+        $data = $request->validate(['status' => ['required', 'in:draft,published']]);
+
+        $question->update($data);
+
+        return back()->with('ok', $data['status'] === 'published' ? 'Soal dipublikasikan.' : 'Soal kembali draft.');
+    }
+
     public function destroy(Question $question): RedirectResponse
     {
         $exam = $question->exam;

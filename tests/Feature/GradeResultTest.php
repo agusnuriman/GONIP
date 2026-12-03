@@ -28,8 +28,12 @@ it('shows review with key and explanation once final', function () {
     [$user, $group, $grade] = gradingFixture(['TWK' => [['key' => 'A']]]);
     Question::where('exam_id', $group->exams()->pluck('id'))
         ->update(['explanation' => 'Karena A.', 'indikator' => 'Ind']);
-    $grade->forceFill(['status' => 'final', 'submitted_at' => now()])->save();
     $this->actingAs($user);
+
+    // grade final selalu punya baris grade_answers + snapshot dari jalur grading
+    $id = Question::whereIn('exam_id', $group->exams()->pluck('id'))->value('id');
+    $this->post("/user/exams/{$grade->exam_id}/grades/{$grade->id}/exam-end",
+        ['answers' => [$id => 'A']])->assertRedirect();
 
     $props = inertiaProps($this->get("/user/grades/{$grade->id}/questions"));
     $row = $props['questions']['data'][0];

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from "@inertiajs/vue3";
 
-defineProps<{ secret: string; provisioningUri: string; confirmed: boolean }>();
+defineProps<{ secret: string | null; provisioningUri: string | null; confirmed: boolean }>();
 
 const form = useForm({ code: "" });
 
@@ -28,7 +28,8 @@ const submit = () =>
             TOTP sudah aktif. Masukkan kode untuk melanjutkan sesi admin.
         </div>
 
-        <div class="mb-6 rounded border p-4 text-sm">
+        <!-- Secret hanya dikirim saat belum ter-enroll; jangan render blok kosong -->
+        <div v-if="secret" class="mb-6 rounded border p-4 text-sm">
             <p class="mb-1 font-semibold">Secret manual</p>
             <code class="break-all select-all">{{ secret }}</code>
             <p class="mt-3 mb-1 font-semibold">Provisioning URI</p>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\Grade;
 use App\Models\GradeEvent;
+use App\Services\ExamAccess;
 use App\Services\ToleranceWindow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class ToleranceController extends Controller
         $user = $request->user();
         abort_unless($grade->user_id === $user->id, 422);
         abort_if($grade->status !== 'in_progress', 422);
+        ExamAccess::expireIfPastDeadline($grade); // Review Focus #6
         abort_if($grade->isLocked(), 422);
         abort_unless(ToleranceWindow::allow($grade), 422);
 

@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Grade;
 
 use App\Http\Controllers\Controller;
 use App\Models\Grade;
-use App\Models\Question;
+use App\Models\GradeAnswer;
 use App\Services\VerdictService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,6 +13,8 @@ use Inertia\Response;
 /**
  * Layar hasil (Grade/Show) dan review per soal (Grade/Review).
  * Review hanya untuk grade final; bukan punya user → 403.
+ * Sumber baca = snapshot saat grading (threshold_snapshot / question_snapshot),
+ * supaya edit bank soal & ambang setelah ujian tidak menulis ulang sejarah.
  */
 class ReviewController extends Controller
 {
@@ -20,7 +22,9 @@ class ReviewController extends Controller
     {
         abort_unless($grade->user_id === $request->user()->id, 403);
 
-        $pg = VerdictService::thresholdFor($grade);
+        $pg = $grade->threshold_snapshot
+            ? (object) $grade->threshold_snapshot
+            : VerdictService::thresholdFor($grade);
         $components = collect([
             ['name' => 'TWK', 'score' => $grade->twk_raw, 'min' => $pg?->twk_min],
             ['name' => 'TIU', 'score' => $grade->tiu_raw, 'min' => $pg?->tiu_min],
@@ -55,25 +59,29 @@ class ReviewController extends Controller
         abort_unless($grade->user_id === $request->user()->id, 403);
         abort_unless($grade->status === 'final', 403);
 
-        $answers = $grade->gradeAnswers()->get()->keyBy('question_id');
-        $examIds = $grade->examGroup?->exams()->pluck('id') ?? collect();
-
-        $questions = Question::whereIn('exam_id', $examIds)
-            ->where('status', 'published')
-            ->orderBy('exam_id')->orderBy('id')
+        $questions = $grade->gradeAnswers()
+            ->orderBy('question_id')
             ->paginate(20)
-            ->through(function (Question $q) use ($answers) {
-                $a = $answers->get($q->id);
+            ->through(function (GradeAnswer $a) {
+                $snap = $a->question_snapshot ?? (object) [
+                    'id' => $a->question_id,
+                    'stem' => $a->question?->stem,
+                    'options' => $a->question?->options,
+                    'key' => $a->question?->key,
+                    'explanation' => $a->question?->explanation,
+                    'indikator' => $a->question?->indikator,
+                ];
+                $s = is_array($snap) ? (object) $snap : $snap;
 
                 return [
-                    'id' => $q->id,
-                    'stem' => $q->stem,
-                    'options' => $q->options,
-                    'key' => $q->key,
-                    'explanation' => $q->explanation,
-                    'indikator' => $q->indikator,
-                    'answer' => $a?->answer,
-                    'is_correct' => (bool) $a?->is_correct,
+                    'id' => $s->id ?? $a->question_id,
+                    'stem' => $s->stem ?? null,
+                    'options' => $s->options ?? [],
+                    'key' => $s->key ?? null,
+                    'explanation' => $s->explanation ?? null,
+                    'indikator' => $s->indikator ?? null,
+                    'answer' => $a->answer,
+                    'is_correct' => (bool) $a->is_correct,
                 ];
             });
 
