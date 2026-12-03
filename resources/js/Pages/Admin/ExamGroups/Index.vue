@@ -19,6 +19,13 @@ defineProps<{
     groups: ExamGroup[];
     passingGrades: PassingGrade[];
     lessonCategories: { id: number; name: string }[];
+    lockedGrades: {
+        id: number;
+        user_name: string;
+        group_name: string;
+        section: number;
+        locked_at: string | null;
+    }[];
 }>();
 
 const flash = computed(() => (usePage().props.flash as any)?.ok);
@@ -53,6 +60,12 @@ const save = (g: ExamGroup) => {
         onFinish: () => (saving.value = null),
     });
 };
+
+// Satu-satunya jalur pelepas kunci adalah Grade::release() milik admin (route
+// POST /admin/grades/{grade}/release). Peserta yang terkunci hanya bisa melihat
+// "Menunggu rilis admin…", jadi kendalinya harus ada di panel, bukan di kepala admin.
+const release = (id: number) =>
+    useForm({}).post(`/admin/grades/${id}/release`, { preserveScroll: true });
 </script>
 
 <template>
@@ -64,6 +77,38 @@ const save = (g: ExamGroup) => {
         >
             {{ flash }}
         </p>
+
+        <section
+            v-if="lockedGrades.length"
+            class="mb-8 rounded border border-amber-300 bg-amber-50 p-4"
+        >
+            <h2 class="mb-1 font-semibold text-amber-900">
+                Sesi terkunci ({{ lockedGrades.length }})
+            </h2>
+            <p class="mb-3 text-sm text-amber-800">
+                Toleransi pindah seksi mereka habis. Peserta tidak bisa
+                melanjutkan sampai kunci dilepas.
+            </p>
+            <ul class="space-y-2">
+                <li
+                    v-for="locked in lockedGrades"
+                    :key="locked.id"
+                    class="flex items-center justify-between gap-3 text-sm"
+                >
+                    <span>
+                        {{ locked.user_name }} · {{ locked.group_name }} ·
+                        seksi {{ locked.section }} · sejak
+                        {{ locked.locked_at || "—" }}
+                    </span>
+                    <button
+                        class="rounded bg-amber-700 px-3 py-1 text-white"
+                        @click="release(locked.id)"
+                    >
+                        Lepas kunci
+                    </button>
+                </li>
+            </ul>
+        </section>
 
         <div v-for="g in groups" :key="g.id" class="mb-6 rounded border p-4">
             <div class="mb-3 flex items-center justify-between">
