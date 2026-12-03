@@ -37,7 +37,6 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: bcmath, curl, dom, fileinfo, intl, mbstring, openssl, pdo_sqlite, sqlite3, tokenizer, xml, zip
           coverage: none
-          cache: dependencies
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -63,4 +62,20 @@ jobs:
           php artisan key:generate --force
 
       - name: Run test suite
-        run: vendor/bin/pest --compact
+        # Log Actions tidak bisa dibaca anonim pada repo publik (butuh login), jadi
+        # kegagalan juga dinaikkan sebagai anotasi check-run, yang bisa dibaca lewat
+        # API tanpa izin. Output penuh tetap dicetak supaya kelihatan di halaman run.
+        run: |
+          set +e
+          vendor/bin/pest > pest.log 2>&1
+          status=$?
+          echo "===== output pest (120 baris terakhir) ====="
+          tail -n 120 pest.log
+          echo "============================================="
+          if [ "$status" -ne 0 ]; then
+            grep -E "⨯ |Tests: |Failed asserting|SQLSTATE|Exception|ERROR:" pest.log \
+              | head -n 30 \
+              | sed 's/^[[:space:]]*//; s/%/%25/g; s/:/%3A/g' \
+              | while IFS= read -r baris; do echo "::error::${baris}"; done
+          fi
+          exit "$status"
