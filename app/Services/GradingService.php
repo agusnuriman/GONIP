@@ -44,26 +44,31 @@ class GradingService
                 ->get();
 
             $buckets = ['TWK' => 0, 'TIU' => 0, 'TKP' => 0];
+            $rows = [];
             foreach ($questions as $q) {
                 $answer = $normalized[$q->id] ?? null;
                 $correct = $answer !== null && $answer === $q->key;
 
-                GradeAnswer::updateOrCreate(
-                    ['grade_id' => $fresh->id, 'question_id' => $q->id],
-                    [
-                        'answer' => $answer,
-                        'is_correct' => $correct,
-                        'question_snapshot' => [
-                            'id' => $q->id,
-                            'stem' => $q->stem,
-                            'options' => $q->options,
-                            'key' => $q->key,
-                            'explanation' => $q->explanation,
-                            'indikator' => $q->indikator,
-                            'materi' => $q->materi,
-                        ],
-                    ],
-                );
+                // Tulis massal sekali statement, bukan updateOrCreate per baris:
+                // yang per baris membuka SELECT + INSERT + SAVEPOINT tiap soal, dan
+                // savepoint itu penyebab paling mungkin gagal tulis di server dev.
+                // Kolom json di-encode tangan karena upsert lewat query builder
+                // tidak melewati cast model.
+                $rows[] = [
+                    'grade_id' => $fresh->id,
+                    'question_id' => $q->id,
+                    'answer' => $answer,
+                    'is_correct' => $correct,
+                    'question_snapshot' => json_encode([
+                        'id' => $q->id,
+                        'stem' => $q->stem,
+                        'options' => $q->options,
+                        'key' => $q->key,
+                        'explanation' => $q->explanation,
+                        'indikator' => $q->indikator,
+                        'materi' => $q->materi,
+                    ], JSON_UNESCAPED_UNICODE),
+                ];
 
                 $cat = strtoupper($q->lessonCategory?->name ?? '');
                 if (! isset($buckets[$cat])) {
@@ -73,6 +78,14 @@ class GradingService
                     $cat === 'TKP' => $answer === null ? 0 : ($correct ? 5 : 1),
                     default => $correct ? 5 : 0,
                 };
+            }
+
+            if ($rows !== []) {
+                GradeAnswer::upsert(
+                    $rows,
+                    ['grade_id', 'question_id'],
+                    ['answer', 'is_correct', 'question_snapshot'],
+                );
             }
 
             $fresh->forceFill([

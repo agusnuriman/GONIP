@@ -2,6 +2,7 @@
 
 use App\Models\Question;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 it('grades a full submission and stores verdict + total', function () {
     [$user, $group, $grade] = gradingFixture([
@@ -101,6 +102,36 @@ it('refuses a second submission with 409', function () {
     $url = "/user/exams/{$grade->exam_id}/grades/{$grade->id}/exam-end";
     $this->post($url, ['answers' => []])->assertRedirect();
     $this->post($url, ['answers' => []])->assertStatus(409);
+});
+
+it('menulis seluruh jawaban dalam satu statement tanpa savepoint', function () {
+    // 30 pemanggilan updateOrCreate = 30 SELECT + 30 INSERT + satu SAVEPOINT per
+    // baris. Regresi ini mengunci bentuk tulisnya: satu statement, nol savepoint.
+    // Bentuk lama gagal 500 (error 14 "unable to open database file") di server
+    // dev dengan sqlite berbentuk file, sementara suite :memory: tidak melihatnya.
+    [$user, $group, $grade] = gradingFixture(['TWK' => array_fill(0, 30, ['key' => 'A'])]);
+    $this->actingAs($user);
+
+    $ids = Question::whereIn('exam_id', $group->exams()->pluck('id'))->orderBy('id')->pluck('id');
+    $answers = $ids->mapWithKeys(fn ($id) => [$id => 'A'])->all();
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries) {
+        $queries[] = strtolower($query->sql);
+    });
+
+    $this->post("/user/exams/{$grade->exam_id}/grades/{$grade->id}/exam-end",
+        ['answers' => $answers])->assertRedirect();
+
+    $answerWrites = array_values(array_filter(
+        $queries,
+        fn ($sql) => str_contains($sql, 'grade_answers') && str_contains($sql, 'insert'),
+    ));
+    $savepoints = array_values(array_filter($queries, fn ($sql) => str_contains($sql, 'savepoint')));
+
+    expect($answerWrites)->toHaveCount(1)
+        ->and($savepoints)->toBe([]);
+    expect($grade->fresh()->gradeAnswers()->count())->toBe(30);
 });
 
 it('refuses someone else\'s grade', function () {
