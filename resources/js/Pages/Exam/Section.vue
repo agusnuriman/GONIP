@@ -36,7 +36,30 @@ const props = defineProps<{
 }>();
 
 const answers = reactive<Record<number, string>>({});
-const answeredCount = computed(() => Object.keys(answers).length);
+
+// Buffer jawaban persisten antar reload (Review Focus: koneksi putus). Dipulihkan di
+// setup, bukan di onMounted: Shell adalah anak, jadi onMounted-nya jalan lebih dulu
+// daripada induknya. Bila halaman dibuka saat deadline sudah lewat, tick() langsung
+// emit("timeout") dan submitExam() membaca `answers` yang masih kosong — sesi dinilai 0
+// padahal jawabannya ada di localStorage.
+const bufferKey = `gonip:grade:${props.grade.id}`;
+try {
+    const saved = JSON.parse(localStorage.getItem(bufferKey) || "{}");
+    if (saved && typeof saved === "object") {
+        for (const [id, letter] of Object.entries(saved)) {
+            if (typeof letter === "string") answers[Number(id)] = letter;
+        }
+    }
+} catch {
+    /* buffer rusak → mulai kosong */
+}
+
+// Buffer memuat satu attempt penuh (semua seksi) karena exam-end mengirim semuanya
+// sekaligus; penghitung di layar hanya untuk seksi yang sedang dibuka.
+const sectionIds = computed(() => new Set(props.questions.map((q) => q.id)));
+const answeredCount = computed(() =>
+    Object.keys(answers).filter((id) => sectionIds.value.has(Number(id))).length,
+);
 
 // tolerance + lock + state submit
 const locked = ref(false);
@@ -50,16 +73,7 @@ const csrf = () =>
         .querySelector('meta[name="csrf-token"]')
         ?.getAttribute("content") || "";
 
-// buffer jawaban persisten antar reload (Review Focus: koneksi putus)
-const bufferKey = `gonip:grade:${props.grade.id}`;
-onMounted(() => {
-    try {
-        const saved = JSON.parse(localStorage.getItem(bufferKey) || "{}");
-        Object.assign(answers, saved);
-    } catch {
-        /* buffer rusak → mulai kosong */
-    }
-});
+// tiap perubahan ditulis balik, jadi reload tidak menghapus jawaban
 watch(answers, (a) => localStorage.setItem(bufferKey, JSON.stringify(a)), {
     deep: true,
 });
@@ -89,12 +103,33 @@ async function submitExam() {
                     : `Penilaian ditolak server (${res.status}). Coba lagi.`;
             return;
         }
+        // attempt selesai: buffer ditinggalkan = kunci localStorage yatim per percobaan
+        // dan jawaban lama bisa muncul kembali bila grade yang sama dibuka lagi
+        localStorage.removeItem(bufferKey);
+        clearPendingViolation();
         window.location.href = `/user/grades/${props.grade.id}`;
     } catch {
         submitted = false;
         submitError.value =
             "Gagal mengirim jawaban. Periksa koneksi, coba lagi.";
     }
+}
+
+// Pelanggaran yang terjadi tanpa koneksi harus tetap sampai ke server. Browser tidak
+// mengirim event "offline" bila halaman sudah dimuat dalam keadaan offline, dan fetch
+// yang gagal diam-diam berarti toleransi tidak pernah terpotong sama sekali. Tandai,
+// kirim ulang begitu koneksi kembali; server tetap idempoten per window 60 detik.
+const pendingKey = `${bufferKey}:pending-violation`;
+let pendingViolation = localStorage.getItem(pendingKey) !== null;
+
+function markPendingViolation() {
+    pendingViolation = true;
+    localStorage.setItem(pendingKey, String(Date.now()));
+}
+
+function clearPendingViolation() {
+    pendingViolation = false;
+    localStorage.removeItem(pendingKey);
 }
 
 function reportHeartbeat() {
@@ -105,12 +140,19 @@ function reportHeartbeat() {
         keepalive: true,
         credentials: "same-origin",
     })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((body) => {
+        .then(async (res) => {
+            // request tiba di server → pelanggaran tercatat, atau ditolak karena window
+            // 60 detik yang sama. Dua-duanya berarti tidak ada yang perlu diulang.
+            clearPendingViolation();
+            if (!res.ok) return;
+            const body = await res.json();
             // respons server menang: kunci di server → layar kunci lokal
+            if (typeof body?.tolerance_left === "number") {
+                toleranceLeft.value = body.tolerance_left;
+            }
             if (body?.locked) enterLocked();
         })
-        .catch(() => {});
+        .catch(markPendingViolation);
 }
 
 // pindah tab / koneksi putus → lapor ke server (decrement keepalive)
@@ -120,13 +162,20 @@ function onVisibility() {
 function onOffline() {
     reportHeartbeat();
 }
+function onOnline() {
+    if (pendingViolation) reportHeartbeat();
+}
 onMounted(() => {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    // ada tanda yang belum terkirim dari kunjungan sebelumnya saat koneksi sudah hidup
+    if (pendingViolation && navigator.onLine) reportHeartbeat();
 });
 onBeforeUnmount(() => {
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("offline", onOffline);
+    window.removeEventListener("online", onOnline);
 });
 
 // pindah sesi biasa TIDAK mengonsumsi tolerance — decrement hanya untuk
