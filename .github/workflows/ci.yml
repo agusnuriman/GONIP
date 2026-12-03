@@ -73,8 +73,12 @@ jobs:
           tail -n 120 pest.log
           echo "============================================="
           if [ "$status" -ne 0 ]; then
-            grep -E "⨯ |Tests: |Failed asserting|SQLSTATE|Exception|ERROR:" pest.log \
-              | head -n 30 \
+            # Pola pertama = judul tes yang gagal + baris ringkasan. Glyph penanda
+            # gagal berubah antar versi pest, jadi kalau nol cocok, 40 baris terakhir
+            # yang diterbitkan — anotasi kosong tidak menolong siapa pun.
+            ringkas=$(grep -aE '^[[:space:]]*(⨯|✕|×|FAILED)[[:space:]]|^[[:space:]]*Tests:[[:space:]]' pest.log | head -n 25)
+            if [ -z "$ringkas" ]; then ringkas=$(tail -n 40 pest.log); fi
+            printf '%s\n' "$ringkas" \
               | sed 's/^[[:space:]]*//; s/%/%25/g; s/:/%3A/g' \
               | while IFS= read -r baris; do echo "::error::${baris}"; done
           fi
