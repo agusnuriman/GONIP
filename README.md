@@ -61,4 +61,19 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 - TWK/TIU: 1 poin per jawaban benar; salah atau kosong 0.
 - TKP (disederhanakan, disamakan CAT BKN pembulatan sederhana): 5 bila sama dengan kunci, jawaban lain 1, kosong 0.
-- Verdict terhadap tabel `passing_grades` (default terpasang KepmenPANRB 674/2026, umum: TWK 65 / TIU 80 / TKP 166 / kumulatif 311) — komponen yang disyaratkan harus lolos tanpa kompensasi antar bagian, lalu kumulatif >= total_min. Tidak ada baris ambang untuk tahun paket → verdict `na.
+- Verdict terhadap tabel `passing_grades` (default terpasang KepmenPANRB 674/2026, umum: TWK 65 / TIU 80 / TKP 166 / kumulatif 311) — komponen yang disyaratkan harus lolos tanpa kompensasi antar bagian, lalu kumulatif >= total_min. Tidak ada baris ambang untuk tahun paket → verdict `na`.
+
+## Cara menjalankan demo (M1)
+
+```bash
+composer install
+npm install && npm run build
+php artisan migrate --seed
+php artisan serve
+```
+
+1. Seeder demo memasang paket **SIMULASI SKD DEMO** (TWK/TIU/TKP, 10 soal placeholder per seksi) + ambang demo (track `demo`, terikat paket — baris resmi 674/2026 tetap utuh).
+2. Login sebagai owner demo: `demo@gonip.test` / `rahasia123` (sudah terverifikasi, sudah punya akses seed).
+3. Buka dashboard → **Mulai Tryout** → kerjakan seksi berurutan; pindah tab mengurangi tolerance; submit → hasil Lolos/Gugur → review per soal → unduh PDF → peringkat.
+4. Admin: buat user dengan `role=admin`, aktifkan TOTP di `/admin/two-factor/setup`, lalu kelola soal/import CSV/paket/ambang di `/admin`. Kunci tolerance habis hanya bisa dilepas admin via tombol release.
+5. Soal asli masuk lewat `/admin/import` (CSV) — seeder demo hanya placeholder.

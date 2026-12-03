@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(PassingGradesTableSeeder::class);
+        $this->call(DemoTryoutSeeder::class);
 
         User::factory()->create([
             'name' => 'Test User',
