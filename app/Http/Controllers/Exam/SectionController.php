@@ -23,8 +23,10 @@ class SectionController extends Controller
         $user = $request->user();
         // kepemilikan dulu — lock tidak boleh jadi oracle kepemilikan (423 vs 403)
         abort_unless($grade->user_id === $user->id, 403);
-        abort_if($grade->status !== 'in_progress', 403, 'Sesi sudah ditutup.');
+        // helper expiry menyinkronkan $grade dengan baris terkini, jadi cek status
+        // sesudahnya: permintaan pertama setelah grace tidak boleh masih melayani soal.
         ExamAccess::expireIfPastDeadline($grade); // Review Focus #6
+        abort_if($grade->status !== 'in_progress', 403, 'Sesi sudah ditutup.');
         abort_if($grade->isLocked(), 423, 'Sesi terkunci, hubungi admin.');
         ExamAccess::assertUsable($user, $grade->examGroup);
 

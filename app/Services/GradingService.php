@@ -25,8 +25,11 @@ class GradingService
     {
         DB::transaction(function () use ($g, $answers) {
             // re-check ber-locks: dua submit paralel, yang kalah gagal, bukan menimpa
-            $fresh = Grade::whereKey($g->id)->lockForUpdate()->firstOrFail();
+            $fresh = Grade::whereKey($g->getKey())->lockForUpdate()->firstOrFail();
             abort_if($fresh->status !== 'in_progress', 409, 'Sesi sudah ditutup.');
+            // tolerance bisa habis setelah precheck controller: request lain menuliskan
+            // locked_at di antara keduanya. Sesi terkunci hanya boleh dibuka admin.
+            abort_if($fresh->isLocked(), 423, 'Sesi terkunci, hubungi admin.');
 
             $normalized = [];
             foreach ($answers as $qid => $value) {
@@ -37,7 +40,15 @@ class GradingService
                 }
             }
 
-            $questions = Question::whereIn('exam_id', $fresh->examGroup->exams()->pluck('id'))
+            // Otoritas penilaian = seksi yang benar-benar sudah dilayani ke peserta ini
+            // (sections_done ditulis SectionController saat seksi dibuka). Menerima ID
+            // soal dari seksi yang belum pernah dibuka tidak lagi menghasilkan poin/baris.
+            $servedSectionNos = $fresh->sections_done ?? [];
+            $servedExamIds = $servedSectionNos === []
+                ? collect()
+                : $fresh->examGroup->exams()->whereIn('section_no', $servedSectionNos)->pluck('id');
+
+            $questions = Question::whereIn('exam_id', $servedExamIds)
                 ->where('status', 'published')
                 ->with('lessonCategory')
                 ->orderBy('id')

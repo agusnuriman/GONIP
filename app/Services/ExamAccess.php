@@ -42,7 +42,33 @@ class ExamAccess
             return;
         }
 
-        $g->forceFill(['status' => 'expired'])->save();
-        GradeEvent::record($g, 'expired', ['deadline_at' => $g->deadline_at->toIso8601String()]);
+        self::closeAsExpired($g);
+    }
+
+    /**
+     * Tutup sesi in_progress -> expired secara atomik.
+     *
+     * UPDATE-nya membawa syarat status pada baris terkini, bukan save() atas model
+     * hasil baca tadi: kalau grading men-final-kan grade di antara baca dan tulis,
+     * hasil peserta tidak boleh tertimpa menjadi expired. Model selalu disinkronkan
+     * dengan baris terkini supaya pemanggil bisa memeriksa status sesudah ini.
+     *
+     * @return bool true bila kita yang menutup sesinya
+     */
+    public static function closeAsExpired(Grade $g): bool
+    {
+        $affected = Grade::whereKey($g->getKey())
+            ->where('status', 'in_progress')
+            ->update(['status' => 'expired']);
+
+        $g->refresh();
+
+        if ($affected !== 1) {
+            return false;
+        }
+
+        GradeEvent::record($g, 'expired', ['deadline_at' => $g->deadline_at?->toIso8601String()]);
+
+        return true;
     }
 }

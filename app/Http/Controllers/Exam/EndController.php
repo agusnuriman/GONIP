@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 /**
  * exam-end: submit massal. Layar hasil pindah ke Grade\ReviewController (Task 9).
- * Grace 90s sama dg expiry scheduler.
+ * Grace sama dengan ExpireGrades scheduler, lewat ExamAccess::GRACE_SECONDS.
  */
 class EndController extends Controller
 {
@@ -20,12 +20,13 @@ class EndController extends Controller
     {
         // kepemilikan dulu — lock tidak boleh jadi oracle kepemilikan
         abort_unless($grade->user_id === $request->user()->id, 403);
-        abort_if($grade->status !== 'in_progress', 409, 'Sesi sudah ditutup.');
+        // helper expiry menyinkronkan $grade dengan baris terkini, jadi cek status
+        // sesudahnya; grace 90s sudah termasuk di dalamnya (ExamAccess::GRACE_SECONDS).
         ExamAccess::expireIfPastDeadline($grade); // Review Focus #6
-        abort_if($grade->isLocked(), 423, 'Sesi terkunci, hubungi admin.');
-        if ($grade->deadline_at && now()->gt($grade->deadline_at->addSeconds(ExamAccess::GRACE_SECONDS))) {
-            abort(409, 'Waktu ujian habis.');
+        if ($grade->status !== 'in_progress') {
+            abort(409, $grade->submitted_at ? 'Sesi sudah ditutup.' : 'Waktu ujian habis.');
         }
+        abort_if($grade->isLocked(), 423, 'Sesi terkunci, hubungi admin.');
 
         $data = $request->validate([
             'answers' => ['present', 'array', 'max:110'],

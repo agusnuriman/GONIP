@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Grade;
-use App\Models\GradeEvent;
+use App\Services\ExamAccess;
 use Illuminate\Console\Command;
 
 /**
@@ -18,15 +18,23 @@ class ExpireGrades extends Command
 
     public function handle(): int
     {
-        $cutoff = now()->subSeconds(90);
+        $cutoff = now()->subSeconds(ExamAccess::GRACE_SECONDS);
+        $closed = 0;
 
+        // Ambil id dulu, lalu tutup satu-satu lewat UPDATE bersyarat (closeAsExpired):
+        // grade yang selesai di-nilai setelah daftar ini dibaca harus tetap final.
         Grade::where('status', 'in_progress')
             ->whereNotNull('deadline_at')
             ->where('deadline_at', '<', $cutoff)
-            ->each(function (Grade $grade) {
-                $grade->forceFill(['status' => 'expired'])->save();
-                GradeEvent::record($grade, 'expired', ['deadline_at' => $grade->deadline_at->toIso8601String()]);
+            ->pluck('id')
+            ->each(function ($id) use (&$closed) {
+                $grade = Grade::find($id);
+                if ($grade && ExamAccess::closeAsExpired($grade)) {
+                    $closed++;
+                }
             });
+
+        $this->info("{$closed} grade ditandai expired.");
 
         return self::SUCCESS;
     }
