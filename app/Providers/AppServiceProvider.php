@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Gerbang login/register: 6 percobaan per menit per IP (desain §10).
+        RateLimiter::for('auth-slow', function (Request $request) {
+            return Limit::perMinute(6)->by($request->ip());
+        });
     }
 }
