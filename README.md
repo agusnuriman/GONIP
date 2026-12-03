@@ -56,3 +56,9 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Aturan penilaian GONIP (MVP)
+
+- TWK/TIU: 1 poin per jawaban benar; salah atau kosong 0.
+- TKP (disederhanakan, disamakan CAT BKN pembulatan sederhana): 5 bila sama dengan kunci, jawaban lain 1, kosong 0.
+- Verdict terhadap tabel `passing_grades` (default terpasang KepmenPANRB 674/2026, umum: TWK 65 / TIU 80 / TKP 166 / kumulatif 311) — komponen yang disyaratkan harus lolos tanpa kompensasi antar bagian, lalu kumulatif >= total_min. Tidak ada baris ambang untuk tahun paket → verdict `na.

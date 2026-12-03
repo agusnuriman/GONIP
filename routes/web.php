@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\Exam\ConnectionController;
+use App\Http\Controllers\Exam\EndController;
 use App\Http\Controllers\Exam\SectionController;
 use App\Http\Controllers\Exam\StartController;
 use App\Http\Controllers\Exam\ToleranceController;
@@ -54,6 +55,10 @@ Route::middleware(['auth'])->group(function () {
         ->name('exam.tolerance');
     Route::get('/user/exam-groups/{examGroup}/grades/{grade}/unblocked', UnblockedController::class)
         ->name('exam.unblocked');
+    Route::post('/user/exams/{exam}/grades/{grade}/exam-end', [EndController::class, 'store'])
+        ->name('exam.end');
+    Route::get('/user/grades/{grade}', [EndController::class, 'show'])
+        ->name('grade.show');
 });
 
 // Admin: halaman TOTP hanya gate role (mode 'role') supaya tidak loop redirect.
