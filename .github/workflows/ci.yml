@@ -1,9 +1,19 @@
 # Gerbang CI GONIP: pasang dependensi dari lock file, build + typecheck frontend,
-# lalu jalankan seluruh suite Pest.
+# lalu jalankan seluruh suite Pest di DUA database: sqlite dan MySQL 8.
 #
-# Suite memakai sqlite :memory: (phpunit.xml), jadi tidak perlu service database.
+# sqlite = database dev/test (phpunit.xml menyetel :memory:). MySQL ikut dijalankan
+# karena plan Global Constraints menuntut migrasi dan query jalan di keduanya, dan
+# jalur uang (M2) tidak boleh dibuka sebelum klaim itu terbukti. Row lock
+# (lockForUpdate) tidak berlaku di sqlite, jadi cuma MySQL yang bisa membuktikan
+# guard dua submit paralel.
+#
+# MySQL 8.0 dipilih 8.4 karena flag default-authentication-plugin dihapus di 8.4;
+# mysql_native_password dipakai supaya pdo_mysql tidak butuh pertukaran public key
+# di jaringan tanpa TLS.
+#
+# Leg sqlite tidak butuh service database karena phpunit.xml menyetel :memory:.
 # Hanya tests/Db yang membuka database sqlite berbentuk file, dan itu boleh ditulis
-# di runner ubuntu biasa.
+# di runner ubuntu biasa. Leg mysql memakai service container di bawah.
 #
 # PHP 8.5 = versi yang dipakai dev (Herd). composer.json minta php ^8.3, jadi naik
 # atau turun satu minor tidak memblokir install.
@@ -19,13 +29,38 @@ permissions:
 
 jobs:
   test:
-    name: PHP ${{ matrix.php }} / Node ${{ matrix.node }}
+    name: PHP ${{ matrix.php }} / Node ${{ matrix.node }} / ${{ matrix.db }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         php: ['8.5']
         node: ['22']
+        db: ['sqlite', 'mysql']
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: gonip-ci
+          MYSQL_DATABASE: gonip_test
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --default-authentication-plugin=mysql_native_password
+          --character-set-server=utf8mb4
+          --collation-server=utf8mb4_unicode_ci
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pgonip-ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_USERNAME: root
+      DB_PASSWORD: gonip-ci
 
     steps:
       - name: Checkout
@@ -35,7 +70,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: bcmath, curl, dom, fileinfo, intl, mbstring, openssl, pdo_sqlite, sqlite3, tokenizer, xml, zip
+          extensions: bcmath, curl, dom, fileinfo, intl, mbstring, openssl, pdo_mysql, pdo_sqlite, sqlite3, tokenizer, xml, zip
           coverage: none
 
       - name: Setup Node
@@ -60,6 +95,26 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate --force
+
+      - name: Switch suite to MySQL
+        # DB_CONNECTION dan DB_DATABASE tidak dideklarasikan di env job, jadi yang
+        # menyetel keduanya hanyalah <env> di phpunit.xml. PHPUnit menulis nilai itu
+        # sebelum Laravel boot, dan Dotenv tidak menimpa variabel yang sudah ada,
+        # sehingga .env kalah dari phpunit.xml. Karena itu yang dipatch adalah file
+        # itu. Step ini hanya jalan di leg mysql, jadi leg sqlite tetap :memory:.
+        if: matrix.db == 'mysql'
+        run: |
+          set -e
+          sed -i \
+            -e 's|<env name="DB_CONNECTION" value="sqlite"/>|<env name="DB_CONNECTION" value="mysql"/>|' \
+            -e 's|<env name="DB_DATABASE" value=":memory:"/>|<env name="DB_DATABASE" value="gonip_test"/>|' \
+            phpunit.xml
+          grep -n 'DB_CONNECTION\|DB_DATABASE' phpunit.xml
+          # client mysql tidak dijamin ada di runner, jadi probe versi tidak boleh
+          # menggagalkan leg hanya karena binary-nya hilang
+          command -v mysql >/dev/null 2>&1 \
+            && mysql --protocol=TCP -h 127.0.0.1 -uroot -pgonip-ci -e 'select version(), @@sql_mode\G' \
+            || echo 'mysql client tidak ada di runner, lewati probe versi'
 
       - name: Run test suite
         # Log Actions tidak bisa dibaca anonim pada repo publik (butuh login), jadi
