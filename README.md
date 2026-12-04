@@ -22,12 +22,12 @@ Mau manual? Urutannya: `composer install` → salin `.env.example` ke `.env` →
 ## Verifikasi
 
 ```bash
-vendor/bin/pest --compact   # suite Feature + Unit + Db (105 tes setelah review utuh M1)
+vendor/bin/pest --compact   # suite Feature + Unit + Db (113 tes; 1 di-skip di sqlite, lihat catatan MySQL di bawah)
 npm run typecheck           # vue-tsc --noEmit
 npm run build               # vite build
 ```
 
-Gerbang CI di `.github/workflows/ci.yml` menjalankan keempatnya di PHP 8.5 / Node 22 setiap push ke `main` dan setiap pull request. Suite memakai sqlite `:memory:`, jadi CI tidak butuh service database; hanya `tests/Db` yang membuka database file sungguhan karena kelas kegagalan lock/sub-journal memang tidak terlihat di `:memory:`.
+Gerbang CI di `.github/workflows/ci.yml` menjalankan keempatnya di PHP 8.5 / Node 22 setiap push ke `main` dan setiap pull request, pada **dua database**: leg `sqlite` dan leg `mysql`. Leg sqlite tidak butuh server karena `phpunit.xml` menyetel `:memory:` (hanya `tests/Db` yang membuka database file sungguhan, karena kelas kegagalan lock/sub-journal memang tidak terlihat di `:memory:`). Leg mysql menyalakan container `mysql:8.0` sendiri lewat `docker run` di step — bukan blok `services:`, yang menjatuhkan job dengan exit 125 karena Actions menyisipkan `options` sebagai argumen `docker create` sebelum nama image. Row lock (`lockForUpdate`) tidak berlaku di sqlite, jadi hanya leg mysql yang membuktikan guard dua submit paralel; tes itu di-skip di leg sqlite.
 
 ## Cara kerja penjagaan
 
@@ -38,7 +38,9 @@ Gerbang CI di `.github/workflows/ci.yml` menjalankan keempatnya di PHP 8.5 / Nod
 - **Admin TOTP.** CRUD soal, import CSV, paket, dan ambang dilindungi TOTP di `/admin/two-factor/setup`; aktifkan TOTP dibatasi 5 percobaan per menit.
 - **Snapshot.** `grade_answers.question_snapshot` dan `grades.threshold_snapshot` menyimpan soal dan ambang pada saat ujian, jadi hasil final tetap terbaca walau bank soal atau ambang berubah.
 - **Penilaian atomik.** `GradingService::finish` berjalan dalam satu transaksi ber-`lockForUpdate`; submit kedua menolak 409, bukan menimpa.
-- **Rate limit** pada auth (`login`/`register`) dan heartbeat koneksi; jawaban tidak disimpan di server sebelum `exam-end` (resume attempt sengaja tidak ada).
+- **Rate limit.** `login`/`register` 6 percobaan per menit per IP (ember `auth-slow`), heartbeat koneksi 30 per menit, aktifkan TOTP admin 5 per menit, dan `decrement-tolerance` 10 per menit per user+IP (ember `tolerance-guard`) — yang terakhir di depan controller supaya script pemukul tidak menghabiskan kerja auth/session/query. Jawaban tidak disimpan di server sebelum `exam-end` (resume attempt sengaja tidak ada).
+- **Proxy yang dipercaya.** `TRUSTED_PROXIES` (lihat `.env.example`) adalah satu-satunya sumber alamat pengunjung saat aplikasi berada di belakang nginx/CDN. Kalau kosong, `Request::ip()` = alamat proxy sehingga limiter login 6/menit menyusut jadi satu ember global: satu penyerang mengunci seluruh situs dari login. Jangan isi `*` — client bisa mengarang alamat aslinya sendiri.
+- **HTTPS di produksi.** Pada `APP_ENV=production`, `URL::forceScheme('https')` dan `session.secure = true` dinyalakan dari kode, bukan dari `.env`, supaya tidak bisa lupa diaktifkan dan dev `http` tetap jalan.
 
 ## Aturan penilaian GONIP (MVP)
 
@@ -60,6 +62,29 @@ php artisan serve
 3. Buka dashboard → **Mulai Tryout** → kerjakan seksi berurutan; pindah tab mengurangi tolerance; submit → hasil Lolos/Gugur → review per soal → unduh PDF → peringkat.
 4. Admin: buat user dengan `role=admin`, aktifkan TOTP di `/admin/two-factor/setup`, lalu kelola soal/import CSV/paket/ambang di `/admin`. Publikasikan soal draft dari daftar Bank Soal. Kunci tolerance habis dilepas admin lewat panel Paket Ujian → **Lepas kunci**.
 5. Soal asli masuk lewat `/admin/import` (CSV) — seeder demo hanya placeholder.
+
+## Deploy dan rollback
+
+Belum ada URL produksi. Bagian ini adalah kontrak yang harus ditegakkan saat instance pertama naik, bukan catatan bahwa itu sudah terjadi.
+
+**Variabel wajib** (selengkapnya di `.env.example`): `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…`, `APP_KEY` hasil `php artisan key:generate` (jangan disalin dari mesin lain, jangan pernah masuk git), `DB_CONNECTION=mysql` + kredensial server, `TRUSTED_PROXIES=<ip nginx/CDN>`, `MAIL_MAILER` sungguhan (bukan `log`), `CACHE_STORE` dan `QUEUE_CONNECTION` yang tahan ulang proses. `URL::forceScheme('https')` dan cookie sesi `secure` menyala sendiri di `APP_ENV=production`; TLS itu sendiri masih tugas proxy, jadi sertifikat tetap harus dipasang.
+
+**Urutan deploy**
+
+```bash
+git fetch --tags && git checkout <tag>          # selalu dari tag, bukan HEAD bergerak
+mysqldump --single-transaction --routines <db> > sebelum-deploy.sql   # sebelum migrasi apa pun
+composer install --no-dev --optimize-autoloader
+php artisan down && php artisan migrate --force  # backup sudah ada di baris sebelumnya
+npm ci && npm run build
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+php artisan queue:restart && php artisan up
+vendor/bin/pest --compact                       # gerbang pasca-deploy di instance nyata
+```
+
+`route:cache` aman karena tidak ada lagi route closure: setiap rute dengan operasi tulis terikat ke controller (`LogoutController`, `ReleaseGradeController`). Menambah closure baru nanti akan menjatuhkan step ini — itu memang gardanya.
+
+**Rollback.** Kodenya `git checkout <tag sebelumnya> && composer install --no-dev && php artisan config:cache && php artisan route:cache && php artisan up`. Jalur database dua kasusnya: migrasi M1 hanya menambah kolom/tabel, sehingga `php artisan migrate:rollback --step=<n>` aman dan data lama tetap terbaca; migrasi yang mengubah atau menghapus kolom data ujian **tidak** boleh di-rollback buta — pulihkan dari `sebelum-deploy.sql`. Sesi ujian yang sedang berjalan tetap bisa dilanjutkan setelah rollback selama `grade_answers` dan kolom `current_section`/`sections_done`-nya tidak disentuh. Belum ada latihan restore yang benar-benar dijalankan; klaim "backup cukup" belum terverifikasi sampai itu dilakukan sekali di instance sungguhan.
 
 ## Roadmap
 
