@@ -142,20 +142,29 @@ jobs:
           set +e
           vendor/bin/pest > pest.log 2>&1
           status=$?
+          # pest menulis kode warna walau outputnya bukan TTY: baris ringkasannya
+          # berbunyi dua spasi, ESC[90m, lalu Tests: (dibaca dari dump byte log lokal),
+          # jadi pola berjangkar ^[[:space:]]*Tests tidak pernah cocok. Semua pencocokan
+          # di bawah memakai salinan yang sudah dibersihkan dari ANSI.
+          sed -e 's/\x1b\[[0-9;]*m//g' pest.log > pest.clean.log
           echo "===== output pest (120 baris terakhir) ====="
-          tail -n 120 pest.log
+          tail -n 120 pest.clean.log
           echo "============================================="
           # Baris ringkasan selalu diterbitkan sebagai anotasi, sukses atau gagal:
           # jumlah skipped tiap leg adalah bukti leg mysql benar-benar menjalankan
           # tes row lock (0 skipped) sementara leg sqlite tidak bisa (1 skipped).
-          jumlah=$(grep -aE '^[[:space:]]*Tests:[[:space:]]' pest.log | tail -n 1 | sed 's/^[[:space:]]*//; s/%/%25/g; s/:/%3A/g')
-          echo "::notice title=Pest (${{ matrix.db }})::${jumlah:-baris ringkasan Tests tidak muncul}"
+          jumlah=$(grep -aE 'Tests:' pest.clean.log | tail -n 1 | sed 's/^[[:space:]]*//; s/%/%25/g; s/:/%3A/g')
+          if [ -z "$jumlah" ]; then
+            # anotasi kosong tidak menolong siapa pun: kalau tetap tidak ketemu,
+            # baris terakhir yang terbaca yang diterbitkan sebagai bukti
+            jumlah=$(tail -n 1 pest.clean.log | sed 's/^[[:space:]]*//; s/%/%25/g; s/:/%3A/g')
+          fi
+          echo "::notice title=Pest (${{ matrix.db }})::${jumlah:-log kosong}"
           if [ "$status" -ne 0 ]; then
-            # Pola pertama = judul tes yang gagal + baris ringkasan. Glyph penanda
-            # gagal berubah antar versi pest, jadi kalau nol cocok, 40 baris terakhir
-            # yang diterbitkan — anotasi kosong tidak menolong siapa pun.
-            ringkas=$(grep -aE '^[[:space:]]*(⨯|✕|×|FAILED)[[:space:]]|^[[:space:]]*Tests:[[:space:]]' pest.log | head -n 25)
-            if [ -z "$ringkas" ]; then ringkas=$(tail -n 40 pest.log); fi
+            # Glyph penanda gagal berubah antar versi pest, jadi pola ini sengaja
+            # longgar; kalau nol cocok, 40 baris terakhir yang diterbitkan.
+            ringkas=$(grep -aE '(⨯|✕|×|FAILED|Tests:)' pest.clean.log | head -n 25)
+            if [ -z "$ringkas" ]; then ringkas=$(tail -n 40 pest.clean.log); fi
             printf '%s\n' "$ringkas" \
               | sed 's/^[[:space:]]*//; s/%/%25/g; s/:/%3A/g' \
               | while IFS= read -r baris; do echo "::error::${baris}"; done
