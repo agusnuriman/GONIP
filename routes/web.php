@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\ReleaseGradeController;
 use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\Exam\ConnectionController;
@@ -33,13 +34,7 @@ Route::get('/login', [LoginController::class, 'page'])->middleware('guest')->nam
 Route::post('/login', LoginController::class)->middleware('throttle:auth-slow')->name('login');
 Route::get('/register', [RegisterController::class, 'page'])->middleware('guest')->name('register.page');
 Route::post('/register', RegisterController::class)->middleware('throttle:auth-slow')->name('register');
-Route::post('/logout', function (\Illuminate\Http\Request $request) {
-    \Illuminate\Support\Facades\Auth::logout();
-    $request->session()->invalidate();
-    $request->session()->regenerateToken();
-
-    return redirect('/');
-})->middleware('auth')->name('logout');
+Route::post('/logout', LogoutController::class)->middleware('auth')->name('logout');
 
 Route::get('/email/verify', [VerificationController::class, 'notice'])
     ->middleware('auth')->name('verification.notice');
@@ -59,6 +54,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/user/exams/{exam}/grades/{grade}/sections/{n}', [SectionController::class, 'show'])
         ->whereNumber('n')->name('exam.section');
     Route::post('/user/exams/{exam}/grades/{grade}/decrement-tolerance', ToleranceController::class)
+        // jendela 60 detik di controller menolak jawaban ganda; ember ini yang menahan
+        // script pemukul terus-menerus, dan hanya aktif kalau ip() alamat pengunjung
+        // sungguhan — karena itu TRUSTED_PROXIES harus diset saat deploy.
+        ->middleware('throttle:tolerance-guard')
         ->name('exam.tolerance');
     Route::get('/user/exam-groups/{examGroup}/grades/{grade}/unblocked', UnblockedController::class)
         ->name('exam.unblocked');

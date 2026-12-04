@@ -7,9 +7,10 @@ use App\Models\Grade;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * Satu-satunya jalur pelepas kunci sesi. Route ini tadinya satu-satunya yang
- * berupa closure di web.php, sehingga operasi tulis pembuka kunci berada di luar
- * controller tempat semua kendali admin lain ditempatkan.
+ * Satu-satunya jalur pelepas kunci sesi. Route ini tadinya ditulis sebagai closure
+ * di web.php, sehingga operasi tulis pembuka kunci berada di luar controller tempat
+ * semua kendali admin lain ditempatkan. Closure lain yang memegang operasi tulis
+ * (logout) menyusul dipindahkan ke controller yang sama setelahnya.
  */
 class ReleaseGradeController extends Controller
 {
