@@ -7,13 +7,17 @@
 # (lockForUpdate) tidak berlaku di sqlite, jadi cuma MySQL yang bisa membuktikan
 # guard dua submit paralel.
 #
-# MySQL 8.0 dipilih 8.4 karena flag default-authentication-plugin dihapus di 8.4;
-# mysql_native_password dipakai supaya pdo_mysql tidak butuh pertukaran public key
-# di jaringan tanpa TLS.
+# MySQL 8.0 dipakai, bukan 8.4: flag server default-authentication-plugin sudah
+# dihapus di 8.4. mysql_native_password dibutuhkan karena pdo_mysql bicara ke
+# server lewat TCP tanpa TLS, dan caching_sha2_password pada jalur itu menuntut
+# pertukaran RSA public key yang tidak diaktifkan driver.
 #
-# Leg sqlite tidak butuh service database karena phpunit.xml menyetel :memory:.
-# Hanya tests/Db yang membuka database sqlite berbentuk file, dan itu boleh ditulis
-# di runner ubuntu biasa. Leg mysql memakai service container di bawah.
+# Leg sqlite tidak butuh database server karena phpunit.xml menyetel :memory:
+# (hanya tests/Db yang membuka database sqlite berbentuk file, dan runner ubuntu
+# biasa boleh menulisnya). Leg mysql menyalakan container sendiri lewat docker run
+# di step, BUKAN blok services: pilihan itu menjatuhkan job dengan exit code 125,
+# karena Actions menyisipkan `options` sebagai argumen `docker create` sebelum
+# nama image, dan --default-authentication-plugin bukan flag docker.
 #
 # PHP 8.5 = versi yang dipakai dev (Herd). composer.json minta php ^8.3, jadi naik
 # atau turun satu minor tidak memblokir install.
@@ -37,24 +41,6 @@ jobs:
         php: ['8.5']
         node: ['22']
         db: ['sqlite', 'mysql']
-
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: gonip-ci
-          MYSQL_DATABASE: gonip_test
-          MYSQL_ROOT_HOST: '%'
-        ports:
-          - 3306:3306
-        options: >-
-          --default-authentication-plugin=mysql_native_password
-          --character-set-server=utf8mb4
-          --collation-server=utf8mb4_unicode_ci
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -pgonip-ci"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=12
 
     env:
       DB_HOST: 127.0.0.1
@@ -96,6 +82,35 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
 
+      - name: Start MySQL container
+        if: matrix.db == 'mysql'
+        run: |
+          set -e
+          docker run -d --name gonip-mysql \
+            -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=gonip-ci \
+            -e MYSQL_DATABASE=gonip_test \
+            -e MYSQL_ROOT_HOST=% \
+            mysql:8.0 \
+            --default-authentication-plugin=mysql_native_password \
+            --character-set-server=utf8mb4 \
+            --collation-server=utf8mb4_unicode_ci
+          siap=tidak
+          for i in $(seq 1 40); do
+            if docker exec gonip-mysql mysqladmin ping -h 127.0.0.1 -pgonip-ci --silent > /dev/null 2>&1; then
+              siap=ya
+              break
+            fi
+            sleep 3
+          done
+          if [ "$siap" != "ya" ]; then
+            # tanpa log, kegagalan boot hanya terlihat sebagai step merah
+            docker logs --tail 60 gonip-mysql
+            exit 1
+          fi
+          # bukti jalur auth yang dipakai suite: pdo_mysql, TCP, tanpa TLS
+          php -r 'new PDO("mysql:host=127.0.0.1;port=3306;dbname=gonip_test", "root", "gonip-ci"); echo "pdo_mysql connect ok\n";'
+
       - name: Switch suite to MySQL
         # DB_CONNECTION dan DB_DATABASE tidak dideklarasikan di env job, jadi yang
         # menyetel keduanya hanyalah <env> di phpunit.xml. PHPUnit menulis nilai itu
@@ -110,11 +125,10 @@ jobs:
             -e 's|<env name="DB_DATABASE" value=":memory:"/>|<env name="DB_DATABASE" value="gonip_test"/>|' \
             phpunit.xml
           grep -n 'DB_CONNECTION\|DB_DATABASE' phpunit.xml
-          # client mysql tidak dijamin ada di runner, jadi probe versi tidak boleh
-          # menggagalkan leg hanya karena binary-nya hilang
-          command -v mysql >/dev/null 2>&1 \
-            && mysql --protocol=TCP -h 127.0.0.1 -uroot -pgonip-ci -e 'select version(), @@sql_mode\G' \
-            || echo 'mysql client tidak ada di runner, lewati probe versi'
+          # versi + sql_mode dicetak lewat container: client mysql di host tidak
+          # dijamin ada, dan mode ketat justru tempat kegagalan dialect muncul
+          docker exec gonip-mysql mysql -uroot -pgonip-ci \
+            -e 'select version(), @@sql_mode\G'
 
       - name: Run test suite
         # Log Actions tidak bisa dibaca anonim pada repo publik (butuh login), jadi
