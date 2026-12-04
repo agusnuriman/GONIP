@@ -126,9 +126,13 @@ jobs:
             phpunit.xml
           grep -n 'DB_CONNECTION\|DB_DATABASE' phpunit.xml
           # versi + sql_mode dicetak lewat container: client mysql di host tidak
-          # dijamin ada, dan mode ketat justru tempat kegagalan dialect muncul
-          docker exec gonip-mysql mysql -uroot -pgonip-ci \
-            -e 'select version(), @@sql_mode\G'
+          # dijamin ada, dan mode ketat justru tempat kegagalan dialect muncul.
+          # Keduanya juga dijadikan anotasi supaya bisa dibaca anonim, sekaligus
+          # membuktikan leg ini benar-benar bicara ke MySQL dan bukan sqlite.
+          info=$(docker exec gonip-mysql mysql -uroot -pgonip-ci -N -B \
+            -e 'select concat(version(), " | ", @@sql_mode)')
+          echo "MySQL: ${info}"
+          echo "::notice title=Suite dipindah ke mysql::$(printf '%s' "${info}" | sed 's/%/%25/g; s/:/%3A/g')"
 
       - name: Run test suite
         # Log Actions tidak bisa dibaca anonim pada repo publik (butuh login), jadi
@@ -141,6 +145,11 @@ jobs:
           echo "===== output pest (120 baris terakhir) ====="
           tail -n 120 pest.log
           echo "============================================="
+          # Baris ringkasan selalu diterbitkan sebagai anotasi, sukses atau gagal:
+          # jumlah skipped tiap leg adalah bukti leg mysql benar-benar menjalankan
+          # tes row lock (0 skipped) sementara leg sqlite tidak bisa (1 skipped).
+          jumlah=$(grep -aE '^[[:space:]]*Tests:[[:space:]]' pest.log | tail -n 1 | sed 's/^[[:space:]]*//; s/%/%25/g; s/:/%3A/g')
+          echo "::notice title=Pest (${{ matrix.db }})::${jumlah:-baris ringkasan Tests tidak muncul}"
           if [ "$status" -ne 0 ]; then
             # Pola pertama = judul tes yang gagal + baris ringkasan. Glyph penanda
             # gagal berubah antar versi pest, jadi kalau nol cocok, 40 baris terakhir
