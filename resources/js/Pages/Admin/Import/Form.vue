@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, useForm, usePage } from "@inertiajs/vue3";
 import { computed } from "vue";
+import AdminLayout from "@/Layouts/AdminLayout.vue";
 
 type Exam = {
     id: number;
@@ -38,7 +39,7 @@ const submit = () =>
 </script>
 
 <template>
-    <div class="mx-auto max-w-2xl py-10">
+    <AdminLayout max="max-w-2xl">
         <div class="mb-6 flex items-center justify-between">
             <h1 class="text-2xl font-bold">Import CSV Bank Soal</h1>
             <Link href="/admin/questions" class="text-sm underline"
@@ -104,5 +105,5 @@ const submit = () =>
                 {{ form.processing ? "Mengimpor…" : "Import" }}
             </button>
         </form>
-    </div>
+    </AdminLayout>
 </template>

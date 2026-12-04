@@ -37,6 +37,21 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
+            // Yang sedang login, khusus untuk header global (menu Dashboard/Admin/Masuk
+            // dan tombol Keluar). Inertia tidak membagikan ini secara bawaan; tanpa
+            // properti ini komponen Vue tidak bisa tahu siapa yang sedang login.
+            // Whitelist eksplisit, bukan $user->toArray(): password hash, remember_token,
+            // dan totp_secret tidak boleh masuk payload yang terbaca di browser.
+            'auth' => [
+                'user' => fn () => ($user = $request->user())
+                    ? [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'role' => $user->role,
+                    ]
+                    : null,
+            ],
             'flash' => [
                 'ok' => fn () => $request->session()->get('ok'),
                 'import_failed' => fn () => $request->session()->get('import_failed'),

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm, usePage } from "@inertiajs/vue3";
 import { computed, reactive } from "vue";
+import AdminLayout from "@/Layouts/AdminLayout.vue";
 
 type Grade = {
     id: number;
@@ -44,7 +45,7 @@ const save = (g: Grade) => {
 </script>
 
 <template>
-    <div class="mx-auto max-w-4xl py-10">
+    <AdminLayout max="max-w-4xl">
         <h1 class="mb-6 text-2xl font-bold">Ambang Batas Lulus</h1>
         <p
             v-if="flash"
@@ -116,5 +117,5 @@ const save = (g: Grade) => {
                 </tr>
             </tbody>
         </table>
-    </div>
+    </AdminLayout>
 </template>

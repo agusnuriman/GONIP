@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, useForm } from "@inertiajs/vue3";
+import AdminLayout from "@/Layouts/AdminLayout.vue";
 
 type Exam = {
     id: number;
@@ -48,7 +49,7 @@ const submit = () =>
 </script>
 
 <template>
-    <div class="mx-auto max-w-3xl py-10">
+    <AdminLayout max="max-w-3xl">
         <div class="mb-6 flex items-center justify-between">
             <h1 class="text-2xl font-bold">Edit Soal #{{ question.id }}</h1>
             <Link href="/admin/questions" class="text-sm underline"
@@ -135,5 +136,5 @@ const submit = () =>
                 Simpan
             </button>
         </form>
-    </div>
+    </AdminLayout>
 </template>

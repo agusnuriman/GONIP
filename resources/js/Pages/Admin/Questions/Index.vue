@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, useForm, usePage } from "@inertiajs/vue3";
 import { computed, ref } from "vue";
+import AdminLayout from "@/Layouts/AdminLayout.vue";
 
 type Exam = {
     id: number;
@@ -66,7 +67,7 @@ const togglePublish = (q: Question) =>
 </script>
 
 <template>
-    <div class="mx-auto max-w-5xl py-10">
+    <AdminLayout max="max-w-5xl">
         <div class="mb-6 flex items-center justify-between">
             <h1 class="text-2xl font-bold">Bank Soal</h1>
             <div class="flex gap-3 text-sm">
@@ -186,10 +187,7 @@ const togglePublish = (q: Question) =>
                     <td class="py-2 pr-2">{{ q.status }}</td>
                     <td class="py-2 pr-2">{{ q.key }}</td>
                     <td class="py-2 space-x-2">
-                        <button
-                            class="underline"
-                            @click="togglePublish(q)"
-                        >
+                        <button class="underline" @click="togglePublish(q)">
                             {{
                                 q.status === "published"
                                     ? "Jadikan draft"
@@ -228,5 +226,5 @@ const togglePublish = (q: Question) =>
                 />
             </template>
         </nav>
-    </div>
+    </AdminLayout>
 </template>

@@ -22,7 +22,7 @@ Mau manual? Urutannya: `composer install` → salin `.env.example` ke `.env` →
 ## Verifikasi
 
 ```bash
-vendor/bin/pest --compact   # suite Feature + Unit + Db (113 tes; 1 di-skip di sqlite, lihat catatan MySQL di bawah)
+vendor/bin/pest --compact   # suite Feature + Unit + Db (116 tes; 1 di-skip di sqlite, lihat catatan MySQL di bawah)
 npm run typecheck           # vue-tsc --noEmit
 npm run build               # vite build
 ```
