@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ExamGroupController;
 use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\PassingGradeController;
 use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\ReleaseGradeController;
 use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -19,7 +20,6 @@ use App\Http\Controllers\Grade\PdfController;
 use App\Http\Controllers\Grade\RankController;
 use App\Http\Controllers\Grade\ReviewController;
 use App\Http\Controllers\User\DashboardController;
-use App\Models\Grade;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Home', ['greeting' => 'GONIP']);
@@ -95,9 +95,6 @@ Route::middleware(['auth', 'admin'])->prefix('/admin')->group(function () {
     Route::put('/exam-groups/{examGroup}', [ExamGroupController::class, 'update'])->name('admin.exam-groups.update');
     Route::get('/passing-grades', [PassingGradeController::class, 'index'])->name('admin.passing-grades.index');
     Route::put('/passing-grades/{passingGrade}', [PassingGradeController::class, 'update'])->name('admin.passing-grades.update');
-    Route::post('/grades/{grade}/release', function (Grade $grade) {
-        $grade->release();
-
-        return back();
-    })->name('admin.grades.release');
+    Route::post('/grades/{grade}/release', ReleaseGradeController::class)
+        ->name('admin.grades.release');
 });
