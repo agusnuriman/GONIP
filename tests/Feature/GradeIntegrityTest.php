@@ -78,3 +78,30 @@ it('menolak finalisasi ketika sesi terkunci setelah precheck controller', functi
 
     expect($grade->fresh()->status)->toBe('in_progress');
 });
+
+it('menolak finalisasi dari model basi dan tidak menimpa hasil submit pertama', function () {
+    // Dua tab menutup sesi yang sama. Yang kedua memegang objek Grade yang masih
+    // in_progress, padahal barisnya sudah di-final-kan request pertama. Tanpa
+    // re-check di dalam transaksi, nilai peserta pertama tertimpa jawaban tab
+    // kedua dan event 'submitted' tercatat dua kali.
+    [$user, $group, $grade] = gradingFixture(['TWK' => array_fill(0, 3, ['key' => 'A'])]);
+    $ids = Question::whereIn('exam_id', $group->exams()->pluck('id'))->orderBy('id')->pluck('id');
+
+    $tabSatu = Grade::find($grade->id);
+    $tabDua = Grade::find($grade->id);
+
+    GradingService::finish($tabSatu, $ids->mapWithKeys(fn ($id) => [$id => 'A'])->all());
+    $submittedAt = $grade->fresh()->submitted_at->toIso8601String();
+
+    try {
+        // 'B' semua: kalau tembus, twk_raw berubah dari 15 menjadi 0
+        GradingService::finish($tabDua, $ids->mapWithKeys(fn ($id) => [$id => 'B'])->all());
+        $this->fail('seharusnya ditolak karena sesi sudah final');
+    } catch (HttpException $e) {
+        expect($e->getStatusCode())->toBe(409);
+    }
+
+    expect($grade->fresh()->twk_raw)->toBe(15)
+        ->and($grade->fresh()->submitted_at->toIso8601String())->toBe($submittedAt)
+        ->and(GradeEvent::where('grade_id', $grade->id)->where('event', 'submitted')->count())->toBe(1);
+});
